@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../helpers/Memory.hpp"
+#include "../history/History.hpp"
 #include "../math/Evaluator.hpp"
 #include "Layout.hpp"
 
@@ -16,7 +17,9 @@ namespace Hyprtoolkit {
         struct SKeyboardKeyEvent;
     }
 
+    class CButtonElement;
     class CColumnLayoutElement;
+    class CNullElement;
     class CComboboxElement;
     class CRowLayoutElement;
     class IBackend;
@@ -24,6 +27,7 @@ namespace Hyprtoolkit {
 }
 
 class CDisplay;
+class CHistoryPanel;
 class CKeypad;
 class CSegmented;
 struct SKey;
@@ -46,6 +50,7 @@ class CCalculator {
     } m_events;
 
   private:
+    void                           buildTopBar();
     std::vector<std::vector<SKey>> basicKeys();
     std::vector<std::vector<SKey>> scientificKeys();
     // types it in
@@ -60,6 +65,7 @@ class CCalculator {
     Hyprutils::Math::Vector2D preferredSize() const;
 
     void                      setAngleUnit(eAngleUnit unit);
+    void                      toggleHistory();
 
     // true if it's taken care of
     bool onKey(const Hyprtoolkit::Input::SKeyboardKeyEvent& event);
@@ -81,15 +87,26 @@ class CCalculator {
     UP<CDisplay>                          m_display;
     UP<CKeypad>                           m_scientificKeypad;
     UP<CKeypad>                           m_basicKeypad;
+    UP<CHistoryPanel>                     m_historyPanel;
+    SP<Hyprtoolkit::CButtonElement>       m_historyToggle;
+    SP<Hyprtoolkit::CNullElement>         m_historyAbove;
+    SP<Hyprtoolkit::CNullElement>         m_historyBeside;
 
     eMode                                 m_mode = MODE_BASIC;
     Hyprutils::Math::Vector2D             m_windowSize;
     CEvaluator                            m_evaluator;
+    CHistory                              m_history;
+
+    // if there's room for it
+    bool m_historyShown = true;
 
     struct {
         Hyprutils::Signal::CHyprSignalListener closeRequest;
         Hyprutils::Signal::CHyprSignalListener resized;
         Hyprutils::Signal::CHyprSignalListener edited;
         Hyprutils::Signal::CHyprSignalListener submitted;
+        Hyprutils::Signal::CHyprSignalListener history;
+        Hyprutils::Signal::CHyprSignalListener picked;
+        Hyprutils::Signal::CHyprSignalListener cleared;
     } m_listeners;
 };

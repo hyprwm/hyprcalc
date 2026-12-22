@@ -20,8 +20,13 @@ constexpr Vector2D FULL_FONT_KEY_SIZE = {64, 56};
 constexpr float    MIN_FONT_SCALE     = 0.5F;
 constexpr float    MAX_FONT_SCALE     = 1.15F;
 
-constexpr size_t   KEYPAD_ROWS    = 5;
-constexpr size_t   KEYPAD_COLUMNS = 4;
+// smaller, and it's not worth it
+constexpr Vector2D MIN_HISTORY_SIZE = {220, 120};
+// it's a list, any wider is a waste
+constexpr double MAX_HISTORY_WIDTH = 360;
+
+constexpr size_t KEYPAD_ROWS    = 5;
+constexpr size_t KEYPAD_COLUMNS = 4;
 
 // what isn't keys: the margins, the top bar and the display
 static Vector2D overhead() {
@@ -76,12 +81,24 @@ Layout::SLayout Layout::compute(const Vector2D& windowSize, eMode mode) {
     const auto MIN_WIDTH    = std::min(AREA.x, (MIN_KEY_WIDTH * BASIC.keys.x) + BASIC.gaps.x);
     const auto COLUMN_WIDTH = std::max((KEY.x * CHOSEN.keys.x) + CHOSEN.gaps.x, MIN_WIDTH);
 
-    return {
+    SLayout    layout = {
         .keySize     = KEY,
         .fontScale   = std::clamp(sc<float>(FONT_SCALE), MIN_FONT_SCALE, MAX_FONT_SCALE),
         .columnWidth = COLUMN_WIDTH,
         .stacked     = STACK,
     };
+
+    // beside it, it's as tall as the window. Otherwise above the display, in what the keys leave
+    const auto SPARE_WIDTH  = AREA.x - COLUMN_WIDTH - GAP;
+    const auto SPARE_HEIGHT = AREA.y - ((KEY.y * CHOSEN.keys.y) + CHOSEN.gaps.y);
+
+    if (SPARE_WIDTH >= MIN_HISTORY_SIZE.x) {
+        layout.history      = HISTORY_BESIDE;
+        layout.historyWidth = std::floor(std::min(SPARE_WIDTH, MAX_HISTORY_WIDTH));
+    } else if (SPARE_HEIGHT >= MIN_HISTORY_SIZE.y)
+        layout.history = HISTORY_ABOVE;
+
+    return layout;
 }
 
 Vector2D Layout::minimumWindowSize() {

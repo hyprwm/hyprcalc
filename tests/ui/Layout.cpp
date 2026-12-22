@@ -37,6 +37,18 @@ TEST(Layout, keysShrinkInShortWindows) {
     EXPECT_LT(SHORT.fontScale, TALL.fontScale);
 }
 
+TEST(Layout, historyGoesWhereTheresRoom) {
+    EXPECT_EQ(Layout::compute({360, 1000}, MODE_BASIC).history, HISTORY_ABOVE);
+    EXPECT_EQ(Layout::compute({360, 560}, MODE_BASIC).history, HISTORY_NONE);
+
+    const auto WIDE = Layout::compute({1100, 560}, MODE_BASIC);
+    EXPECT_EQ(WIDE.history, HISTORY_BESIDE);
+    EXPECT_LE(WIDE.columnWidth + Layout::GAP + WIDE.historyWidth, 1100 - (Layout::MARGIN * 2));
+
+    // the scientific keys take the room
+    EXPECT_EQ(Layout::compute({760, 600}, MODE_SCIENTIFIC).history, HISTORY_NONE);
+}
+
 TEST(Layout, scientificKeysStackWhereTheyreLessCramped) {
     EXPECT_TRUE(Layout::compute({360, 1000}, MODE_SCIENTIFIC).stacked);
     EXPECT_FALSE(Layout::compute({720, 560}, MODE_SCIENTIFIC).stacked);

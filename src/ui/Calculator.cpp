@@ -1,12 +1,15 @@
 #include "Calculator.hpp"
 #include "Display.hpp"
+#include "HistoryPanel.hpp"
 #include "Keypad.hpp"
 #include "Layout.hpp"
 #include "Segmented.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
+#include <hyprtoolkit/element/Button.hpp>
 #include <hyprtoolkit/element/ColumnLayout.hpp>
 #include <hyprtoolkit/element/Combobox.hpp>
+#include <hyprtoolkit/element/Null.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
 #include <hyprtoolkit/element/RowLayout.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
@@ -20,7 +23,9 @@ using namespace Hyprtoolkit;
 
 using namespace Hyprutils::Math;
 
-constexpr Vector2D MODES_SIZE = {120.0, Layout::TOP_BAR_HEIGHT};
+constexpr Vector2D MODES_SIZE          = {120.0, Layout::TOP_BAR_HEIGHT};
+constexpr Vector2D HISTORY_TOGGLE_SIZE = {70.0, Layout::TOP_BAR_HEIGHT};
+constexpr size_t   TOP_BAR_GAP         = 8;
 
 // the scientific keypad comes next to the basic one
 constexpr Vector2D BASIC_SIZE      = {360, 560};
@@ -53,22 +58,13 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
                                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                                 ->commence();
 
-    m_modes            = CComboboxBuilder::begin()
-                             ->items({"Basic", "Scientific"})
-                             ->markup(false)
-                             ->currentItem(m_mode)
-                             ->onChanged([this](SP<CComboboxElement>, size_t mode) { setMode(sc<eMode>(mode)); })
-                             ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, MODES_SIZE})
-                             ->commence();
-    m_angleUnits       = makeUnique<CSegmented>(std::vector<std::string>{"DEG", "RAD"}, 50, ANGLE_DEGREES, [this](size_t unit) { setAngleUnit(sc<eAngleUnit>(unit)); });
     m_display          = makeUnique<CDisplay>(backend);
     m_scientificKeypad = makeUnique<CKeypad>(scientificKeys());
     m_basicKeypad      = makeUnique<CKeypad>(basicKeys());
+    m_historyPanel     = makeUnique<CHistoryPanel>(backend);
+    m_historyPanel->setEntries(m_history.entries());
 
-    // the widths come with relayout()
-    m_topBar = CRowLayoutBuilder::begin()->justify(HT_LAYOUT_JUSTIFY_SPACE_BETWEEN)->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {0.0, 1.0}})->commence();
-    m_topBar->addChild(m_modes);
-    m_topBar->addChild(m_angleUnits->element());
+    buildTopBar();
 
     // the scientific keypad goes in the row or above it
     m_keypadRow = CRowLayoutBuilder::begin()->gap(Layout::GAP)->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
@@ -88,8 +84,20 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
     m_column->addChild(m_display->element());
     m_column->addChild(m_keypads);
 
-    const auto BODY = CRowLayoutBuilder::begin()->justify(HT_LAYOUT_JUSTIFY_CENTER)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
+    // the history goes in one of these, if there's room for it
+    m_historyAbove = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
+    m_historyAbove->setGrow(true);
+    m_column->insertChild(m_historyAbove, 0);
+
+    m_historyBeside = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {0.0, 1.0}})->commence();
+
+    const auto BODY = CRowLayoutBuilder::begin()
+                          ->gap(Layout::GAP)
+                          ->justify(HT_LAYOUT_JUSTIFY_CENTER)
+                          ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})
+                          ->commence();
     BODY->setGrow(true);
+    BODY->addChild(m_historyBeside);
     BODY->addChild(m_column);
 
     m_layout = CColumnLayoutBuilder::begin()
@@ -113,6 +121,12 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
     });
     m_listeners.edited       = m_display->m_events.edited.listen([this] { updatePreview(); });
     m_listeners.submitted    = m_display->m_events.submitted.listen([this] { calculate(); });
+    m_listeners.history      = m_history.m_events.changed.listen([this] { m_historyPanel->setEntries(m_history.entries()); });
+    m_listeners.picked       = m_historyPanel->m_events.picked.listen([this](const std::string& result) { m_display->insert(result); });
+    m_listeners.cleared      = m_historyPanel->m_events.cleared.listen([this] {
+        m_history.clear();
+        m_display->focus();
+    });
 
     m_window->m_rootElement->addChild(BACKGROUND);
     m_window->m_rootElement->addChild(m_layout);
@@ -132,6 +146,35 @@ bool CCalculator::open() {
     // ready to type into
     m_display->focus();
     return true;
+}
+
+void CCalculator::buildTopBar() {
+    m_modes = CComboboxBuilder::begin()
+                  ->items({"Basic", "Scientific"})
+                  ->markup(false)
+                  ->currentItem(m_mode)
+                  ->onChanged([this](SP<CComboboxElement>, size_t mode) { setMode(sc<eMode>(mode)); })
+                  ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, MODES_SIZE})
+                  ->commence();
+
+    m_angleUnits = makeUnique<CSegmented>(std::vector<std::string>{"DEG", "RAD"}, 50, ANGLE_DEGREES, [this](size_t unit) { setAngleUnit(sc<eAngleUnit>(unit)); });
+
+    m_historyToggle = CButtonBuilder::begin()
+                          ->label("History")
+                          ->markup(false)
+                          ->accent(m_historyShown)
+                          ->onMainClick([this](SP<CButtonElement>) { toggleHistory(); })
+                          ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, HISTORY_TOGGLE_SIZE})
+                          ->commence();
+
+    const auto RIGHT = CRowLayoutBuilder::begin()->gap(TOP_BAR_GAP)->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
+    RIGHT->addChild(m_angleUnits->element());
+    RIGHT->addChild(m_historyToggle);
+
+    // the width comes with relayout()
+    m_topBar = CRowLayoutBuilder::begin()->justify(HT_LAYOUT_JUSTIFY_SPACE_BETWEEN)->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {0.0, 1.0}})->commence();
+    m_topBar->addChild(m_modes);
+    m_topBar->addChild(RIGHT);
 }
 
 std::vector<std::vector<SKey>> CCalculator::basicKeys() {
@@ -221,7 +264,38 @@ void CCalculator::relayout() {
         m_keypadRow->insertChild(SCIENTIFIC, 0);
 
     m_column->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {LAYOUT.columnWidth, 1.0}})->commence();
-    m_topBar->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {LAYOUT.columnWidth, 1.0}})->commence();
+
+    // it can't be shown without the room for it, and shouldn't look like it is
+    const bool ROOM = LAYOUT.history != HISTORY_NONE;
+    m_historyToggle->rebuild()->enabled(ROOM)->accent(ROOM && m_historyShown)->commence();
+
+    const auto PLACE  = m_historyShown ? LAYOUT.history : HISTORY_NONE;
+    const auto PANEL  = m_historyPanel->element();
+    const auto BESIDE = PLACE == HISTORY_BESIDE;
+
+    m_historyAbove->removeChild(PANEL);
+    m_historyBeside->removeChild(PANEL);
+
+    if (PLACE == HISTORY_ABOVE)
+        m_historyAbove->addChild(PANEL);
+    else if (BESIDE)
+        m_historyBeside->addChild(PANEL);
+
+    m_historyAbove->setVisible(PLACE == HISTORY_ABOVE);
+    m_historyBeside->setVisible(BESIDE);
+    m_historyBeside->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {LAYOUT.historyWidth, 1.0}})->commence();
+
+    // over everything under it
+    const auto WIDTH = LAYOUT.columnWidth + (BESIDE ? Layout::GAP + LAYOUT.historyWidth : 0.0);
+    m_topBar->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {WIDTH, 1.0}})->commence();
+}
+
+void CCalculator::toggleHistory() {
+    m_historyShown = !m_historyShown;
+    relayout();
+
+    // it was clicked
+    m_display->focus();
 }
 
 Vector2D CCalculator::preferredSize() const {
@@ -260,6 +334,8 @@ void CCalculator::calculate() {
         m_display->showError(RESULT.error());
         return;
     }
+
+    m_history.add({.expression = m_display->expression(), .result = *RESULT});
 
     // to go on from
     m_display->setExpression(*RESULT);
