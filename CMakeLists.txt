@@ -70,4 +70,8 @@ if(BUILD_TESTING)
   endif()
 endif()
 
+install(
+  FILES contrib/hyprcalc.desktop
+  DESTINATION "share/applications")
+
 install(TARGETS hyprcalc)
