@@ -8,6 +8,12 @@ A simple calculator for Wayland compositors written in hyprtoolkit
 hyprcalc
 ```
 
+- Type the expression in, or click it in, it's calculated as you go
+- `Enter` or `=` replace it with the result, to go on from
+- `*`, `/` and `-` are typed as `×`, `÷` and `−`
+- `Esc` clears it
+- The switch on top, or `--scientific`, shows the scientific keys and the angle unit
+
 See `--help` for more.
 
 ## Build
