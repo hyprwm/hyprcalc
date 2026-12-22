@@ -6,6 +6,7 @@
   gtest,
   hyprtoolkit,
   hyprutils,
+  libqalculate,
   libdrm,
   libxkbcommon,
   pixman,
@@ -26,6 +27,7 @@ stdenv.mkDerivation {
     gtest
     hyprtoolkit
     hyprutils
+    libqalculate
     libdrm
     libxkbcommon
     pixman

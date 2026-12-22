@@ -20,6 +20,7 @@ pkg_check_modules(
   IMPORTED_TARGET
   hyprtoolkit>=0.8.0
   hyprutils>=0.14.4
+  libqalculate
   libdrm
   pixman-1
   xkbcommon)

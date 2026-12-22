@@ -20,4 +20,5 @@ cmake --build build -j$(nproc)
 Dependencies:
 - hyprtoolkit
 - hyprutils
+- libqalculate
 - xkbcommon
