@@ -9,10 +9,28 @@
 #include <hyprtoolkit/palette/Palette.hpp>
 #include <hyprtoolkit/window/Window.hpp>
 
+#include <optional>
+
+#include <xkbcommon/xkbcommon-keysyms.h>
+
 using namespace Hyprtoolkit;
 
 constexpr double MARGIN = 16;
 constexpr size_t GAP    = 12;
+
+// typed in as it's on the keypad
+static std::optional<std::string> keypadText(const std::string& typed) {
+    if (typed == "*")
+        return "×";
+
+    if (typed == "/")
+        return "÷";
+
+    if (typed == "-")
+        return "−";
+
+    return std::nullopt;
+}
 
 CCalculator::CCalculator(SP<IBackend> backend) : m_backend(backend) {
     m_window = CWindowBuilder::begin()->appTitle("Calculator")->appClass("hyprcalc")->preferredSize({360, 520})->commence();
@@ -38,6 +56,8 @@ CCalculator::CCalculator(SP<IBackend> backend) : m_backend(backend) {
     m_layout->setMargin(MARGIN);
     m_layout->addChild(m_display->element());
     m_layout->addChild(KEYPADS);
+
+    m_window->setKeyFilter([this](const Input::SKeyboardKeyEvent& event) { return onKey(event); });
 
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
     m_listeners.edited       = m_display->m_events.edited.listen([this] { updatePreview(); });
@@ -75,6 +95,36 @@ std::vector<std::vector<SKey>> CCalculator::basicKeys() {
 
 SKey CCalculator::key(std::string&& label, std::string&& text) {
     return {.label = std::move(label), .onPress = [this, text = std::move(text)] { m_display->insert(text); }};
+}
+
+bool CCalculator::onKey(const Input::SKeyboardKeyEvent& event) {
+    if (!event.down)
+        return false;
+
+    // it's typed in wherever the focus went
+    if (!m_display->focused())
+        m_display->focus();
+
+    if (event.xkbKeysym == XKB_KEY_Escape) {
+        m_display->setExpression("");
+        return true;
+    }
+
+    // shortcuts aren't typing
+    if (event.modMask & (Input::HT_MODIFIER_CTRL | Input::HT_MODIFIER_ALT | Input::HT_MODIFIER_META))
+        return false;
+
+    if (event.utf8 == "=") {
+        calculate();
+        return true;
+    }
+
+    const auto TEXT = keypadText(event.utf8);
+    if (!TEXT)
+        return false;
+
+    m_display->insert(*TEXT);
+    return true;
 }
 
 void CCalculator::updatePreview() {

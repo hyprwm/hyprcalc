@@ -10,6 +10,10 @@
 #include <vector>
 
 namespace Hyprtoolkit {
+    namespace Input {
+        struct SKeyboardKeyEvent;
+    }
+
     class CColumnLayoutElement;
     class IBackend;
     class IWindow;
@@ -40,6 +44,9 @@ class CCalculator {
     std::vector<std::vector<SKey>> basicKeys();
     // types it in
     SKey key(std::string&& label, std::string&& text);
+
+    // true if it's taken care of
+    bool onKey(const Hyprtoolkit::Input::SKeyboardKeyEvent& event);
 
     // what it'd be equal to, as it's typed
     void updatePreview();
