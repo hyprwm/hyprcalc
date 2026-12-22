@@ -2,12 +2,12 @@
 
 #include "../helpers/Memory.hpp"
 #include "../math/Evaluator.hpp"
+#include "Layout.hpp"
 
 #include <hyprutils/math/Vector2D.hpp>
 #include <hyprutils/signal/Listener.hpp>
 #include <hyprutils/signal/Signal.hpp>
 
-#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -18,6 +18,7 @@ namespace Hyprtoolkit {
 
     class CColumnLayoutElement;
     class CComboboxElement;
+    class CRowLayoutElement;
     class IBackend;
     class IWindow;
 }
@@ -26,12 +27,6 @@ class CDisplay;
 class CKeypad;
 class CSegmented;
 struct SKey;
-
-// in the order of the switch
-enum eMode : uint8_t {
-    MODE_BASIC = 0,
-    MODE_SCIENTIFIC,
-};
 
 // the calculator window
 class CCalculator {
@@ -58,8 +53,11 @@ class CCalculator {
 
     void setMode(eMode mode);
     // shows what the mode has
-    void                      updateMode();
-    Hyprutils::Math::Vector2D windowSize() const;
+    void updateMode();
+    // for the window size
+    void relayout();
+    // the window would like
+    Hyprutils::Math::Vector2D preferredSize() const;
 
     void                      setAngleUnit(eAngleUnit unit);
 
@@ -74,6 +72,10 @@ class CCalculator {
     WP<Hyprtoolkit::IBackend>             m_backend;
     SP<Hyprtoolkit::IWindow>              m_window;
     SP<Hyprtoolkit::CColumnLayoutElement> m_layout;
+    SP<Hyprtoolkit::CRowLayoutElement>    m_topBar;
+    SP<Hyprtoolkit::CColumnLayoutElement> m_column;
+    SP<Hyprtoolkit::CColumnLayoutElement> m_keypads;
+    SP<Hyprtoolkit::CRowLayoutElement>    m_keypadRow;
     SP<Hyprtoolkit::CComboboxElement>     m_modes;
     UP<CSegmented>                        m_angleUnits;
     UP<CDisplay>                          m_display;
@@ -81,10 +83,12 @@ class CCalculator {
     UP<CKeypad>                           m_basicKeypad;
 
     eMode                                 m_mode = MODE_BASIC;
+    Hyprutils::Math::Vector2D             m_windowSize;
     CEvaluator                            m_evaluator;
 
     struct {
         Hyprutils::Signal::CHyprSignalListener closeRequest;
+        Hyprutils::Signal::CHyprSignalListener resized;
         Hyprutils::Signal::CHyprSignalListener edited;
         Hyprutils::Signal::CHyprSignalListener submitted;
     } m_listeners;

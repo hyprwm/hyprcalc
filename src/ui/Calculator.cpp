@@ -1,6 +1,7 @@
 #include "Calculator.hpp"
 #include "Display.hpp"
 #include "Keypad.hpp"
+#include "Layout.hpp"
 #include "Segmented.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
@@ -17,14 +18,13 @@
 
 using namespace Hyprtoolkit;
 
-constexpr double                    MARGIN = 16;
-constexpr size_t                    GAP    = 12;
+using namespace Hyprutils::Math;
 
-constexpr Hyprutils::Math::Vector2D MODES_SIZE = {120, 30};
+constexpr Vector2D MODES_SIZE = {120.0, Layout::TOP_BAR_HEIGHT};
 
 // the scientific keypad comes next to the basic one
-constexpr Hyprutils::Math::Vector2D BASIC_SIZE      = {360, 560};
-constexpr Hyprutils::Math::Vector2D SCIENTIFIC_SIZE = {720, 560};
+constexpr Vector2D BASIC_SIZE      = {360, 560};
+constexpr Vector2D SCIENTIFIC_SIZE = {720, 560};
 
 // typed in as it's on the keypad
 static std::optional<std::string> keypadText(const std::string& typed) {
@@ -41,7 +41,8 @@ static std::optional<std::string> keypadText(const std::string& typed) {
 }
 
 CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend), m_mode(mode) {
-    m_window = CWindowBuilder::begin()->appTitle("Calculator")->appClass("hyprcalc")->preferredSize(windowSize())->commence();
+    m_windowSize = preferredSize();
+    m_window     = CWindowBuilder::begin()->appTitle("Calculator")->appClass("hyprcalc")->preferredSize(m_windowSize)->minSize(Layout::minimumWindowSize())->commence();
 
     if (!m_window)
         return;
@@ -64,28 +65,52 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
     m_scientificKeypad = makeUnique<CKeypad>(scientificKeys());
     m_basicKeypad      = makeUnique<CKeypad>(basicKeys());
 
-    const auto TOP_BAR =
-        CRowLayoutBuilder::begin()->justify(HT_LAYOUT_JUSTIFY_SPACE_BETWEEN)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
-    TOP_BAR->addChild(m_modes);
-    TOP_BAR->addChild(m_angleUnits->element());
+    // the widths come with relayout()
+    m_topBar = CRowLayoutBuilder::begin()->justify(HT_LAYOUT_JUSTIFY_SPACE_BETWEEN)->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {0.0, 1.0}})->commence();
+    m_topBar->addChild(m_modes);
+    m_topBar->addChild(m_angleUnits->element());
 
-    // whatever the display leaves
-    const auto KEYPADS = CRowLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
-    KEYPADS->setGrow(true);
-    KEYPADS->addChild(m_scientificKeypad->element());
-    KEYPADS->addChild(m_basicKeypad->element());
+    // the scientific keypad goes in the row or above it
+    m_keypadRow = CRowLayoutBuilder::begin()->gap(Layout::GAP)->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
+    m_keypadRow->addChild(m_scientificKeypad->element());
+    m_keypadRow->addChild(m_basicKeypad->element());
 
-    m_layout = CColumnLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})->commence();
-    m_layout->setMargin(MARGIN);
-    m_layout->addChild(TOP_BAR);
-    m_layout->addChild(m_display->element());
-    m_layout->addChild(KEYPADS);
+    m_keypads = CColumnLayoutBuilder::begin()->gap(Layout::GAP)->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
+    m_keypads->addChild(m_keypadRow);
+
+    // what's left above goes to waste, the keys stay together with what they type into
+    m_column = CColumnLayoutBuilder::begin()
+                   ->gap(Layout::GAP)
+                   ->justify(HT_LAYOUT_JUSTIFY_END)
+                   ->align(HT_LAYOUT_ALIGN_CENTER)
+                   ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {0.0, 1.0}})
+                   ->commence();
+    m_column->addChild(m_display->element());
+    m_column->addChild(m_keypads);
+
+    const auto BODY = CRowLayoutBuilder::begin()->justify(HT_LAYOUT_JUSTIFY_CENTER)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
+    BODY->setGrow(true);
+    BODY->addChild(m_column);
+
+    m_layout = CColumnLayoutBuilder::begin()
+                   ->gap(Layout::GAP)
+                   ->align(HT_LAYOUT_ALIGN_CENTER)
+                   ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1.0, 1.0}})
+                   ->commence();
+    m_layout->setMargin(Layout::MARGIN);
+    m_layout->addChild(m_topBar);
+    m_layout->addChild(BODY);
 
     updateMode();
+    relayout();
 
     m_window->setKeyFilter([this](const Input::SKeyboardKeyEvent& event) { return onKey(event); });
 
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
+    m_listeners.resized      = m_window->m_events.resized.listen([this](const Vector2D& size) {
+        m_windowSize = size;
+        relayout();
+    });
     m_listeners.edited       = m_display->m_events.edited.listen([this] { updatePreview(); });
     m_listeners.submitted    = m_display->m_events.submitted.listen([this] { calculate(); });
 
@@ -165,7 +190,8 @@ void CCalculator::setMode(eMode mode) {
     m_mode = mode;
     updateMode();
 
-    m_window->setSize(windowSize());
+    relayout();
+    m_window->setSize(preferredSize());
 
     // the mode was clicked
     m_display->focus();
@@ -176,13 +202,29 @@ void CCalculator::updateMode() {
 
     m_scientificKeypad->element()->setVisible(SCIENTIFIC);
     m_angleUnits->element()->setVisible(SCIENTIFIC);
-
-    // side by side, as big as each other
-    m_scientificKeypad->setWidth(0.5F);
-    m_basicKeypad->setWidth(SCIENTIFIC ? 0.5F : 1.F);
 }
 
-Hyprutils::Math::Vector2D CCalculator::windowSize() const {
+void CCalculator::relayout() {
+    const auto LAYOUT = Layout::compute(m_windowSize, m_mode);
+
+    m_scientificKeypad->setKeySize(LAYOUT.keySize, LAYOUT.fontScale);
+    m_basicKeypad->setKeySize(LAYOUT.keySize, LAYOUT.fontScale);
+
+    // it's either a column with the scientific keys and the row, or the row with both
+    const auto SCIENTIFIC = m_scientificKeypad->element();
+    m_keypads->removeChild(SCIENTIFIC);
+    m_keypadRow->removeChild(SCIENTIFIC);
+
+    if (LAYOUT.stacked)
+        m_keypads->insertChild(SCIENTIFIC, 0);
+    else
+        m_keypadRow->insertChild(SCIENTIFIC, 0);
+
+    m_column->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {LAYOUT.columnWidth, 1.0}})->commence();
+    m_topBar->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {LAYOUT.columnWidth, 1.0}})->commence();
+}
+
+Vector2D CCalculator::preferredSize() const {
     return m_mode == MODE_SCIENTIFIC ? SCIENTIFIC_SIZE : BASIC_SIZE;
 }
 

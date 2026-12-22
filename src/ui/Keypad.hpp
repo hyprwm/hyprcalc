@@ -6,7 +6,10 @@
 #include <string>
 #include <vector>
 
+#include <hyprutils/math/Vector2D.hpp>
+
 namespace Hyprtoolkit {
+    class CButtonElement;
     class CColumnLayoutElement;
     class IElement;
 }
@@ -19,10 +22,9 @@ struct SKey {
     bool accent = false;
 };
 
-// rows of equally sized keys, filling whatever space it gets
+// rows of equally sized keys
 class CKeypad {
   public:
-    // every row should be as long
     CKeypad(std::vector<std::vector<SKey>>&& rows);
     ~CKeypad() = default;
 
@@ -31,9 +33,10 @@ class CKeypad {
 
     SP<Hyprtoolkit::IElement> element() const;
 
-    // of the row it's in, all of it by default
-    void setWidth(float width);
+    // of every key, and of the labels on them of the palette's
+    void setKeySize(const Hyprutils::Math::Vector2D& size, float fontScale);
 
   private:
-    SP<Hyprtoolkit::CColumnLayoutElement> m_grid;
+    SP<Hyprtoolkit::CColumnLayoutElement>        m_grid;
+    std::vector<SP<Hyprtoolkit::CButtonElement>> m_buttons;
 };

@@ -1,4 +1,5 @@
 #include "Keypad.hpp"
+#include "Layout.hpp"
 
 #include <hyprtoolkit/element/Button.hpp>
 #include <hyprtoolkit/element/ColumnLayout.hpp>
@@ -6,28 +7,29 @@
 
 using namespace Hyprtoolkit;
 
-constexpr size_t          GAP = 6;
+// until it's laid out
+constexpr Hyprutils::Math::Vector2D DEFAULT_KEY_SIZE = {64, 56};
 
-static SP<CButtonElement> button(SKey&& key, float width) {
+static SP<CButtonElement>           button(SKey&& key) {
     return CButtonBuilder::begin()
         ->label(std::move(key.label))
         ->markup(false)
         ->accent(key.accent)
         ->fontSize(CFontSize{CFontSize::HT_FONT_H2})
         ->onMainClick([onPress = std::move(key.onPress)](SP<CButtonElement>) { onPress(); })
-        ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {width, 1.F}})
+        ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, DEFAULT_KEY_SIZE})
         ->commence();
 }
 
 CKeypad::CKeypad(std::vector<std::vector<SKey>>&& rows) {
-    // percents are of what the gaps leave
-    m_grid = CColumnLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1.F, 1.F}})->commence();
+    m_grid = CColumnLayoutBuilder::begin()->gap(Layout::KEY_GAP)->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
 
     for (auto& keys : rows) {
-        const auto ROW = CRowLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1.F, 1.F / rows.size()}})->commence();
+        const auto ROW = CRowLayoutBuilder::begin()->gap(Layout::KEY_GAP)->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
 
         for (auto& key : keys) {
-            ROW->addChild(button(std::move(key), 1.F / keys.size()));
+            m_buttons.emplace_back(button(std::move(key)));
+            ROW->addChild(m_buttons.back());
         }
 
         m_grid->addChild(ROW);
@@ -38,6 +40,8 @@ SP<IElement> CKeypad::element() const {
     return m_grid;
 }
 
-void CKeypad::setWidth(float width) {
-    m_grid->rebuild()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {width, 1.F}})->commence();
+void CKeypad::setKeySize(const Hyprutils::Math::Vector2D& size, float fontScale) {
+    for (const auto& button : m_buttons) {
+        button->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, size})->fontSize(CFontSize{CFontSize::HT_FONT_H2, fontScale})->commence();
+    }
 }

@@ -1,16 +1,16 @@
 #include "Segmented.hpp"
+#include "Layout.hpp"
 
 #include <hyprtoolkit/element/Button.hpp>
 #include <hyprtoolkit/element/RowLayout.hpp>
 
 using namespace Hyprtoolkit;
 
-constexpr double HEIGHT = 30;
-constexpr size_t GAP    = 4;
+constexpr size_t GAP = 4;
 
 CSegmented::CSegmented(std::vector<std::string>&& options, double buttonWidth, size_t selected, std::function<void(size_t)>&& onSelected) :
     m_onSelected(std::move(onSelected)), m_selected(selected) {
-    m_row = CRowLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, HEIGHT}})->commence();
+    m_row = CRowLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, Layout::TOP_BAR_HEIGHT}})->commence();
 
     for (size_t i = 0; i < options.size(); ++i) {
         const auto BUTTON = CButtonBuilder::begin()

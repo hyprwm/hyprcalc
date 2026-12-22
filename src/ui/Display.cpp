@@ -1,4 +1,5 @@
 #include "Display.hpp"
+#include "Layout.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
 #include <hyprtoolkit/element/ColumnLayout.hpp>
@@ -10,8 +11,8 @@
 using namespace Hyprtoolkit;
 
 constexpr double       EXPRESSION_HEIGHT = 64;
-constexpr double       RESULT_HEIGHT     = 44;
 constexpr size_t       GAP               = 4;
+constexpr double       RESULT_HEIGHT     = Layout::DISPLAY_HEIGHT - EXPRESSION_HEIGHT - GAP;
 
 static const CFontSize RESULT_FONT = {CFontSize::HT_FONT_H1, 1.2F};
 
