@@ -13,6 +13,7 @@ constexpr Hyprutils::Math::Vector2D DEFAULT_KEY_SIZE = {64, 56};
 static SP<CButtonElement>           button(SKey&& key) {
     return CButtonBuilder::begin()
         ->label(std::move(key.label))
+        ->icon(key.icon)
         ->markup(false)
         ->accent(key.accent)
         ->fontSize(CFontSize{CFontSize::HT_FONT_H2})

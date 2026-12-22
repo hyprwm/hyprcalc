@@ -12,11 +12,14 @@ namespace Hyprtoolkit {
     class CButtonElement;
     class CColumnLayoutElement;
     class IElement;
+    class ISystemIconDescription;
 }
 
 struct SKey {
-    std::string           label;
-    std::function<void()> onPress;
+    std::string label;
+    // instead of the label, if the theme has it
+    SP<Hyprtoolkit::ISystemIconDescription> icon;
+    std::function<void()>                   onPress;
 
     // stands out, like =
     bool accent = false;

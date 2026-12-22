@@ -13,6 +13,7 @@
 #include <hyprtoolkit/element/Rectangle.hpp>
 #include <hyprtoolkit/element/RowLayout.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
+#include <hyprtoolkit/system/Icons.hpp>
 #include <hyprtoolkit/window/Window.hpp>
 
 #include <optional>
@@ -23,8 +24,10 @@ using namespace Hyprtoolkit;
 
 using namespace Hyprutils::Math;
 
-constexpr Vector2D MODES_SIZE          = {120.0, Layout::TOP_BAR_HEIGHT};
+constexpr Vector2D MODES_SIZE = {120.0, Layout::TOP_BAR_HEIGHT};
+// a square with the icon, wider with the label
 constexpr Vector2D HISTORY_TOGGLE_SIZE = {70.0, Layout::TOP_BAR_HEIGHT};
+constexpr Vector2D HISTORY_ICON_SIZE   = {Layout::TOP_BAR_HEIGHT, Layout::TOP_BAR_HEIGHT};
 constexpr size_t   TOP_BAR_GAP         = 8;
 
 // the scientific keypad comes next to the basic one
@@ -159,13 +162,18 @@ void CCalculator::buildTopBar() {
 
     m_angleUnits = makeUnique<CSegmented>(std::vector<std::string>{"DEG", "RAD"}, 50, ANGLE_DEGREES, [this](size_t unit) { setAngleUnit(sc<eAngleUnit>(unit)); });
 
+    const auto HISTORY_ICON = m_backend->systemIcons()->lookupIcon("document-open-recent-symbolic");
+
     m_historyToggle = CButtonBuilder::begin()
                           ->label("History")
+                          ->icon(HISTORY_ICON)
                           ->markup(false)
                           ->accent(m_historyShown)
+                          ->fontSize(CFontSize{CFontSize::HT_FONT_H3})
                           ->onMainClick([this](SP<CButtonElement>) { toggleHistory(); })
-                          ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, HISTORY_TOGGLE_SIZE})
+                          ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, HISTORY_ICON->exists() ? HISTORY_ICON_SIZE : HISTORY_TOGGLE_SIZE})
                           ->commence();
+    m_historyToggle->setTooltip("History");
 
     const auto RIGHT = CRowLayoutBuilder::begin()->gap(TOP_BAR_GAP)->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
     RIGHT->addChild(m_angleUnits->element());
@@ -183,7 +191,10 @@ std::vector<std::vector<SKey>> CCalculator::basicKeys() {
         {key("7", "7"), key("8", "8"), key("9", "9"), key("×", "×")},
         {key("4", "4"), key("5", "5"), key("6", "6"), key("−", "−")},
         {key("1", "1"), key("2", "2"), key("3", "3"), key("+", "+")},
-        {key("0", "0"), key(".", "."), {.label = "⌫", .onPress = [this] { m_display->eraseBackwards(); }}, {.label = "=", .onPress = [this] { calculate(); }, .accent = true}},
+        {key("0", "0"),
+         key(".", "."),
+         {.label = "⌫", .icon = m_backend->systemIcons()->lookupIcon("edit-clear-symbolic"), .onPress = [this] { m_display->eraseBackwards(); }},
+         {.label = "=", .onPress = [this] { calculate(); }, .accent = true}},
     };
 }
 

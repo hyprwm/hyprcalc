@@ -10,15 +10,18 @@
 #include <hyprtoolkit/element/ScrollArea.hpp>
 #include <hyprtoolkit/element/Text.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
+#include <hyprtoolkit/system/Icons.hpp>
 
 using namespace Hyprtoolkit;
 using namespace Hyprutils::Math;
 
-constexpr double   PADDING       = 8;
-constexpr double   ENTRY_PADDING = 6;
-constexpr size_t   GAP           = 6;
-constexpr size_t   ENTRY_GAP     = 2;
-constexpr Vector2D CLEAR_SIZE    = {56, 22};
+constexpr double PADDING       = 8;
+constexpr double ENTRY_PADDING = 6;
+constexpr size_t GAP           = 6;
+constexpr size_t ENTRY_GAP     = 2;
+// a square with the icon, wider with the label
+constexpr Vector2D CLEAR_SIZE      = {56, 28};
+constexpr Vector2D CLEAR_ICON_SIZE = {28, 28};
 
 CHistoryPanel::CHistoryPanel(SP<IBackend> backend) : m_backend(backend) {
     const auto WEAK = WP<IBackend>{backend};
@@ -38,15 +41,18 @@ CHistoryPanel::CHistoryPanel(SP<IBackend> backend) : m_backend(backend) {
                            ->size({CDynamicSize::HT_SIZE_AUTO, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})
                            ->commence();
 
-    const auto CLEAR = CButtonBuilder::begin()
-                           ->label("Clear")
-                           ->markup(false)
-                           ->noBg(true)
-                           ->noBorder(true)
-                           ->fontSize(CFontSize{CFontSize::HT_FONT_SMALL})
-                           ->onMainClick([this](SP<CButtonElement>) { m_events.cleared.emit(); })
-                           ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, CLEAR_SIZE})
-                           ->commence();
+    const auto CLEAR_ICON = backend->systemIcons()->lookupIcon("edit-clear-all-symbolic");
+    const auto CLEAR      = CButtonBuilder::begin()
+                                ->label("Clear")
+                                ->icon(CLEAR_ICON)
+                                ->markup(false)
+                                ->noBg(true)
+                                ->noBorder(true)
+                                ->fontSize(CFontSize{CFontSize::HT_FONT_SMALL})
+                                ->onMainClick([this](SP<CButtonElement>) { m_events.cleared.emit(); })
+                                ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, CLEAR_ICON->exists() ? CLEAR_ICON_SIZE : CLEAR_SIZE})
+                                ->commence();
+    CLEAR->setTooltip("Clear history");
 
     const auto HEADER = CRowLayoutBuilder::begin()
                             ->justify(HT_LAYOUT_JUSTIFY_SPACE_BETWEEN)
