@@ -1,9 +1,11 @@
 #include "Calculator.hpp"
 #include "Display.hpp"
+#include "Keypad.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
 #include <hyprtoolkit/element/ColumnLayout.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
+#include <hyprtoolkit/element/RowLayout.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
 #include <hyprtoolkit/window/Window.hpp>
 
@@ -24,11 +26,18 @@ CCalculator::CCalculator(SP<IBackend> backend) : m_backend(backend) {
                                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                                 ->commence();
 
-    m_display = makeUnique<CDisplay>(backend);
+    m_display     = makeUnique<CDisplay>(backend);
+    m_basicKeypad = makeUnique<CKeypad>(basicKeys());
+
+    // whatever the display leaves
+    const auto KEYPADS = CRowLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
+    KEYPADS->setGrow(true);
+    KEYPADS->addChild(m_basicKeypad->element());
 
     m_layout = CColumnLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})->commence();
     m_layout->setMargin(MARGIN);
     m_layout->addChild(m_display->element());
+    m_layout->addChild(KEYPADS);
 
     m_listeners.closeRequest = m_window->m_events.closeRequest.listen([this] { m_events.closed.emit(); });
     m_listeners.edited       = m_display->m_events.edited.listen([this] { updatePreview(); });
@@ -54,6 +63,20 @@ bool CCalculator::open() {
     return true;
 }
 
+std::vector<std::vector<SKey>> CCalculator::basicKeys() {
+    return {
+        {{.label = "C", .onPress = [this] { m_display->setExpression(""); }}, key("(", "("), key(")", ")"), key("÷", "÷")},
+        {key("7", "7"), key("8", "8"), key("9", "9"), key("×", "×")},
+        {key("4", "4"), key("5", "5"), key("6", "6"), key("−", "−")},
+        {key("1", "1"), key("2", "2"), key("3", "3"), key("+", "+")},
+        {key("0", "0"), key(".", "."), {.label = "⌫", .onPress = [this] { m_display->eraseBackwards(); }}, {.label = "=", .onPress = [this] { calculate(); }, .accent = true}},
+    };
+}
+
+SKey CCalculator::key(std::string&& label, std::string&& text) {
+    return {.label = std::move(label), .onPress = [this, text = std::move(text)] { m_display->insert(text); }};
+}
+
 void CCalculator::updatePreview() {
     const auto EXPRESSION = m_display->expression();
     const auto RESULT     = m_evaluator.evaluate(EXPRESSION);
@@ -68,6 +91,9 @@ void CCalculator::updatePreview() {
 }
 
 void CCalculator::calculate() {
+    // = was clicked
+    m_display->focus();
+
     const auto RESULT = m_evaluator.evaluate(m_display->expression());
 
     if (!RESULT) {

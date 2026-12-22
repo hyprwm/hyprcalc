@@ -6,6 +6,9 @@
 #include <hyprutils/signal/Listener.hpp>
 #include <hyprutils/signal/Signal.hpp>
 
+#include <string>
+#include <vector>
+
 namespace Hyprtoolkit {
     class CColumnLayoutElement;
     class IBackend;
@@ -13,6 +16,8 @@ namespace Hyprtoolkit {
 }
 
 class CDisplay;
+class CKeypad;
+struct SKey;
 
 // the calculator window
 class CCalculator {
@@ -32,6 +37,10 @@ class CCalculator {
     } m_events;
 
   private:
+    std::vector<std::vector<SKey>> basicKeys();
+    // types it in
+    SKey key(std::string&& label, std::string&& text);
+
     // what it'd be equal to, as it's typed
     void updatePreview();
     // = or Enter, the result replaces what's typed
@@ -41,6 +50,7 @@ class CCalculator {
     SP<Hyprtoolkit::IWindow>              m_window;
     SP<Hyprtoolkit::CColumnLayoutElement> m_layout;
     UP<CDisplay>                          m_display;
+    UP<CKeypad>                           m_basicKeypad;
 
     CEvaluator                            m_evaluator;
 
