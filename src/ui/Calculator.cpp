@@ -1,6 +1,7 @@
 #include "Calculator.hpp"
 #include "Display.hpp"
 #include "Keypad.hpp"
+#include "Segmented.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
 #include <hyprtoolkit/element/ColumnLayout.hpp>
@@ -18,6 +19,10 @@ using namespace Hyprtoolkit;
 constexpr double MARGIN = 16;
 constexpr size_t GAP    = 12;
 
+// the scientific keypad comes next to the basic one
+constexpr Hyprutils::Math::Vector2D BASIC_SIZE      = {360, 560};
+constexpr Hyprutils::Math::Vector2D SCIENTIFIC_SIZE = {720, 560};
+
 // typed in as it's on the keypad
 static std::optional<std::string> keypadText(const std::string& typed) {
     if (typed == "*")
@@ -32,8 +37,8 @@ static std::optional<std::string> keypadText(const std::string& typed) {
     return std::nullopt;
 }
 
-CCalculator::CCalculator(SP<IBackend> backend) : m_backend(backend) {
-    m_window = CWindowBuilder::begin()->appTitle("Calculator")->appClass("hyprcalc")->preferredSize({360, 520})->commence();
+CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend), m_mode(mode) {
+    m_window = CWindowBuilder::begin()->appTitle("Calculator")->appClass("hyprcalc")->preferredSize(windowSize())->commence();
 
     if (!m_window)
         return;
@@ -44,18 +49,30 @@ CCalculator::CCalculator(SP<IBackend> backend) : m_backend(backend) {
                                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                                 ->commence();
 
-    m_display     = makeUnique<CDisplay>(backend);
-    m_basicKeypad = makeUnique<CKeypad>(basicKeys());
+    m_modes            = makeUnique<CSegmented>(std::vector<std::string>{"Basic", "Scientific"}, 90, m_mode, [this](size_t mode) { setMode(sc<eMode>(mode)); });
+    m_angleUnits       = makeUnique<CSegmented>(std::vector<std::string>{"DEG", "RAD"}, 50, ANGLE_DEGREES, [this](size_t unit) { setAngleUnit(sc<eAngleUnit>(unit)); });
+    m_display          = makeUnique<CDisplay>(backend);
+    m_scientificKeypad = makeUnique<CKeypad>(scientificKeys());
+    m_basicKeypad      = makeUnique<CKeypad>(basicKeys());
+
+    const auto TOP_BAR =
+        CRowLayoutBuilder::begin()->justify(HT_LAYOUT_JUSTIFY_SPACE_BETWEEN)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
+    TOP_BAR->addChild(m_modes->element());
+    TOP_BAR->addChild(m_angleUnits->element());
 
     // whatever the display leaves
     const auto KEYPADS = CRowLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
     KEYPADS->setGrow(true);
+    KEYPADS->addChild(m_scientificKeypad->element());
     KEYPADS->addChild(m_basicKeypad->element());
 
     m_layout = CColumnLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})->commence();
     m_layout->setMargin(MARGIN);
+    m_layout->addChild(TOP_BAR);
     m_layout->addChild(m_display->element());
     m_layout->addChild(KEYPADS);
+
+    updateMode();
 
     m_window->setKeyFilter([this](const Input::SKeyboardKeyEvent& event) { return onKey(event); });
 
@@ -93,6 +110,14 @@ std::vector<std::vector<SKey>> CCalculator::basicKeys() {
     };
 }
 
+std::vector<std::vector<SKey>> CCalculator::scientificKeys() {
+    return {
+        {key("sin", "sin("), key("cos", "cos("), key("tan", "tan("), key("π", "π")},  {key("sin⁻¹", "asin("), key("cos⁻¹", "acos("), key("tan⁻¹", "atan("), key("e", "e")},
+        {key("ln", "ln("), key("log", "log10("), key("eˣ", "e^"), key("10ˣ", "10^")}, {key("x²", "²"), key("xʸ", "^"), key("√", "√("), key("x⁻¹", "⁻¹")},
+        {key("n!", "!"), key("|x|", "abs("), key("%", "%"), key("mod", " mod ")},
+    };
+}
+
 SKey CCalculator::key(std::string&& label, std::string&& text) {
     return {.label = std::move(label), .onPress = [this, text = std::move(text)] { m_display->insert(text); }};
 }
@@ -125,6 +150,40 @@ bool CCalculator::onKey(const Input::SKeyboardKeyEvent& event) {
 
     m_display->insert(*TEXT);
     return true;
+}
+
+void CCalculator::setMode(eMode mode) {
+    m_mode = mode;
+    updateMode();
+
+    m_window->setSize(windowSize());
+
+    // the mode was clicked
+    m_display->focus();
+}
+
+void CCalculator::updateMode() {
+    const bool SCIENTIFIC = m_mode == MODE_SCIENTIFIC;
+
+    m_scientificKeypad->element()->setVisible(SCIENTIFIC);
+    m_angleUnits->element()->setVisible(SCIENTIFIC);
+
+    // side by side, as big as each other
+    m_scientificKeypad->setWidth(0.5F);
+    m_basicKeypad->setWidth(SCIENTIFIC ? 0.5F : 1.F);
+}
+
+Hyprutils::Math::Vector2D CCalculator::windowSize() const {
+    return m_mode == MODE_SCIENTIFIC ? SCIENTIFIC_SIZE : BASIC_SIZE;
+}
+
+void CCalculator::setAngleUnit(eAngleUnit unit) {
+    m_evaluator.setAngleUnit(unit);
+
+    // sin(30) isn't what it was
+    updatePreview();
+
+    m_display->focus();
 }
 
 void CCalculator::updatePreview() {

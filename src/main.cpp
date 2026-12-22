@@ -9,7 +9,8 @@
 using namespace Hyprutils::CLI;
 
 static bool registerOptions(CArgumentParser& parser) {
-    return parser.registerBoolOption("verbose", "", "Enable more logging") && parser.registerBoolOption("help", "h", "Show the help menu");
+    return parser.registerBoolOption("scientific", "s", "Start in the scientific mode") && parser.registerBoolOption("verbose", "", "Enable more logging") &&
+        parser.registerBoolOption("help", "h", "Show the help menu");
 }
 
 int main(int argc, const char** argv) {
@@ -35,5 +36,5 @@ int main(int argc, const char** argv) {
     if (parser.getBool("verbose").value_or(false))
         g_logger->setLogLevel(LOG_TRACE);
 
-    return CApp{}.run();
+    return CApp{parser.getBool("scientific").value_or(false) ? MODE_SCIENTIFIC : MODE_BASIC}.run();
 }

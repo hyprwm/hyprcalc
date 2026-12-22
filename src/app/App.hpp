@@ -1,16 +1,15 @@
 #pragma once
 
 #include "../helpers/Memory.hpp"
+#include "../ui/Calculator.hpp"
 
 namespace Hyprtoolkit {
     class IBackend;
 }
 
-class CCalculator;
-
 class CApp {
   public:
-    CApp();
+    CApp(eMode mode);
     ~CApp();
 
     // returns the exit code
@@ -21,6 +20,8 @@ class CApp {
 
     SP<Hyprtoolkit::IBackend> m_backend;
     UP<CCalculator>           m_calculator;
+
+    eMode                     m_mode = MODE_BASIC;
 
     int                       m_exitCode = 0;
 };

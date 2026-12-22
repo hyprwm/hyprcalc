@@ -31,6 +31,9 @@ class CKeypad {
 
     SP<Hyprtoolkit::IElement> element() const;
 
+    // of the row it's in, all of it by default
+    void setWidth(float width);
+
   private:
     SP<Hyprtoolkit::CColumnLayoutElement> m_grid;
 };

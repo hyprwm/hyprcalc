@@ -1,13 +1,14 @@
 #include "App.hpp"
 
 #include "../helpers/Logger.hpp"
-#include "../ui/Calculator.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
 
 using namespace Hyprtoolkit;
 
-CApp::CApp() = default;
+CApp::CApp(eMode mode) : m_mode(mode) {
+    ;
+}
 
 CApp::~CApp() = default;
 
@@ -22,7 +23,7 @@ int CApp::run() {
         return 1;
     }
 
-    m_calculator = makeUnique<CCalculator>(m_backend);
+    m_calculator = makeUnique<CCalculator>(m_backend, m_mode);
     m_calculator->m_events.closed.listenStatic([this] { quit(0); });
 
     if (!m_calculator->open()) {

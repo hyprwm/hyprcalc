@@ -20,9 +20,8 @@ static SP<CButtonElement> button(SKey&& key, float width) {
 }
 
 CKeypad::CKeypad(std::vector<std::vector<SKey>>&& rows) {
-    // shares a row with the other keypads. Percents are of what the gaps leave
-    m_grid = CColumnLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {0.F, 1.F}})->commence();
-    m_grid->setGrow(true);
+    // percents are of what the gaps leave
+    m_grid = CColumnLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1.F, 1.F}})->commence();
 
     for (auto& keys : rows) {
         const auto ROW = CRowLayoutBuilder::begin()->gap(GAP)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1.F, 1.F / rows.size()}})->commence();
@@ -37,4 +36,8 @@ CKeypad::CKeypad(std::vector<std::vector<SKey>>&& rows) {
 
 SP<IElement> CKeypad::element() const {
     return m_grid;
+}
+
+void CKeypad::setWidth(float width) {
+    m_grid->rebuild()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {width, 1.F}})->commence();
 }

@@ -23,6 +23,10 @@ TEST(Evaluator, takesWhatTheKeypadTypes) {
     EXPECT_EQ(evaluator().evaluate("200×10%"), "20");
     EXPECT_EQ(evaluator().evaluate("log10(1000)"), "3");
     EXPECT_EQ(evaluator().evaluate("ln(e)"), "1");
+    EXPECT_EQ(evaluator().evaluate("4⁻¹"), "0.25");
+    EXPECT_EQ(evaluator().evaluate("abs(−3)"), "3");
+    EXPECT_EQ(evaluator().evaluate("7 mod 3"), "1");
+    EXPECT_EQ(evaluator().evaluate("10^3"), "1000");
 }
 
 TEST(Evaluator, printsDecimals) {
