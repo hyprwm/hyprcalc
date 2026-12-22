@@ -5,6 +5,7 @@
 
 #include <hyprtoolkit/core/Backend.hpp>
 #include <hyprtoolkit/element/ColumnLayout.hpp>
+#include <hyprtoolkit/element/Combobox.hpp>
 #include <hyprtoolkit/element/Rectangle.hpp>
 #include <hyprtoolkit/element/RowLayout.hpp>
 #include <hyprtoolkit/palette/Palette.hpp>
@@ -16,8 +17,10 @@
 
 using namespace Hyprtoolkit;
 
-constexpr double MARGIN = 16;
-constexpr size_t GAP    = 12;
+constexpr double                    MARGIN = 16;
+constexpr size_t                    GAP    = 12;
+
+constexpr Hyprutils::Math::Vector2D MODES_SIZE = {120, 30};
 
 // the scientific keypad comes next to the basic one
 constexpr Hyprutils::Math::Vector2D BASIC_SIZE      = {360, 560};
@@ -49,7 +52,13 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
                                 ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_PERCENT, {1, 1}})
                                 ->commence();
 
-    m_modes            = makeUnique<CSegmented>(std::vector<std::string>{"Basic", "Scientific"}, 90, m_mode, [this](size_t mode) { setMode(sc<eMode>(mode)); });
+    m_modes            = CComboboxBuilder::begin()
+                             ->items({"Basic", "Scientific"})
+                             ->markup(false)
+                             ->currentItem(m_mode)
+                             ->onChanged([this](SP<CComboboxElement>, size_t mode) { setMode(sc<eMode>(mode)); })
+                             ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, MODES_SIZE})
+                             ->commence();
     m_angleUnits       = makeUnique<CSegmented>(std::vector<std::string>{"DEG", "RAD"}, 50, ANGLE_DEGREES, [this](size_t unit) { setAngleUnit(sc<eAngleUnit>(unit)); });
     m_display          = makeUnique<CDisplay>(backend);
     m_scientificKeypad = makeUnique<CKeypad>(scientificKeys());
@@ -57,7 +66,7 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
 
     const auto TOP_BAR =
         CRowLayoutBuilder::begin()->justify(HT_LAYOUT_JUSTIFY_SPACE_BETWEEN)->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {1.0, 1.0}})->commence();
-    TOP_BAR->addChild(m_modes->element());
+    TOP_BAR->addChild(m_modes);
     TOP_BAR->addChild(m_angleUnits->element());
 
     // whatever the display leaves

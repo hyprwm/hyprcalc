@@ -17,6 +17,7 @@ namespace Hyprtoolkit {
     }
 
     class CColumnLayoutElement;
+    class CComboboxElement;
     class IBackend;
     class IWindow;
 }
@@ -73,7 +74,7 @@ class CCalculator {
     WP<Hyprtoolkit::IBackend>             m_backend;
     SP<Hyprtoolkit::IWindow>              m_window;
     SP<Hyprtoolkit::CColumnLayoutElement> m_layout;
-    UP<CSegmented>                        m_modes;
+    SP<Hyprtoolkit::CComboboxElement>     m_modes;
     UP<CSegmented>                        m_angleUnits;
     UP<CDisplay>                          m_display;
     UP<CKeypad>                           m_scientificKeypad;
