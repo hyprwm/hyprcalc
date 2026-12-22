@@ -7,6 +7,7 @@
 #include <string>
 
 class Calculator;
+class KnownVariable;
 
 enum eAngleUnit : uint8_t {
     ANGLE_DEGREES = 0,
@@ -27,7 +28,12 @@ class CEvaluator {
 
     void                                    setAngleUnit(eAngleUnit unit);
 
+    // what ans is, the last result. 0 until then
+    void setAnswer(const std::string& result);
+
   private:
     UP<Calculator> m_calculator;
+    // owned by the calculator
+    KnownVariable* m_answer    = nullptr;
     eAngleUnit     m_angleUnit = ANGLE_DEGREES;
 };

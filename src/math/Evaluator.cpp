@@ -38,6 +38,10 @@ static PrintOptions printOptions() {
 CEvaluator::CEvaluator() : m_calculator(makeUnique<Calculator>(true)) {
     m_calculator->loadGlobalDefinitions();
     m_calculator->setPrecision(DIGITS);
+
+    // it takes it over
+    m_answer = new KnownVariable("", "ans", "0");
+    m_calculator->addVariable(m_answer);
 }
 
 CEvaluator::~CEvaluator() = default;
@@ -69,4 +73,8 @@ std::expected<std::string, std::string> CEvaluator::evaluate(const std::string& 
 
 void CEvaluator::setAngleUnit(eAngleUnit unit) {
     m_angleUnit = unit;
+}
+
+void CEvaluator::setAnswer(const std::string& result) {
+    m_answer->set(m_calculator->unlocalizeExpression(result));
 }

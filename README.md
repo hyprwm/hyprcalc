@@ -9,7 +9,7 @@ hyprcalc
 ```
 
 - Type the expression in, or click it in, it's calculated as you go
-- `Enter` or `=` replace it with the result, to go on from
+- `Enter` or `=` replace it with the result, to go on from. `ans` is the last one
 - `*`, `/` and `-` are typed as `×`, `÷` and `−`
 - `Esc` clears it
 - The switch on top, or `--scientific`, shows the scientific keys and the angle unit

@@ -48,6 +48,15 @@ TEST(Evaluator, usesTheAngleUnit) {
     evaluator().setAngleUnit(ANGLE_DEGREES);
 }
 
+TEST(Evaluator, remembersTheAnswer) {
+    EXPECT_EQ(evaluator().evaluate("ans"), "0");
+
+    evaluator().setAnswer("−1.5 × 10^3");
+    EXPECT_EQ(evaluator().evaluate("ans×2"), "−3000");
+
+    evaluator().setAnswer("0");
+}
+
 TEST(Evaluator, failsWithoutAnAnswer) {
     for (const auto& expression : {"", " ", "2+", "1/0", "sin(", "tan(90)", "x", "abc"}) {
         EXPECT_FALSE(evaluator().evaluate(expression).has_value()) << expression;

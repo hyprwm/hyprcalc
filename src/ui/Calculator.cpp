@@ -336,6 +336,7 @@ void CCalculator::calculate() {
     }
 
     m_history.add({.expression = m_display->expression(), .result = *RESULT});
+    m_evaluator.setAnswer(*RESULT);
 
     // to go on from
     m_display->setExpression(*RESULT);
