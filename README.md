@@ -12,7 +12,8 @@ hyprcalc
 - `Enter` or `=` replace it with the result, to go on from. `ans` is the last one
 - `*`, `/` and `-` are typed as `×`, `÷` and `−`
 - `Esc` clears it
-- The switch on top, or `--scientific`, shows the scientific keys and the angle unit
+- The dropdown on top, or `--scientific`, shows the scientific keys and the angle unit
+- What's been calculated is kept while it's open, if there's room for it. Click a result to type it in, `History` hides it
 
 See `--help` for more.
 
