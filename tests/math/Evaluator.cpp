@@ -2,6 +2,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 // loading the definitions takes a while, and there can only be one at a time
 static CEvaluator& evaluator() {
     static CEvaluator evaluator;
@@ -60,5 +62,55 @@ TEST(Evaluator, remembersTheAnswer) {
 TEST(Evaluator, failsWithoutAnAnswer) {
     for (const auto& expression : {"", " ", "2+", "1/0", "sin(", "tan(90)", "x", "abc"}) {
         EXPECT_FALSE(evaluator().evaluate(expression).has_value()) << expression;
+    }
+}
+
+TEST(Evaluator, samplesTheWholeRange) {
+    const auto SAMPLES = evaluator().sample("x²−1", -2, 2, 50);
+
+    ASSERT_TRUE(SAMPLES.has_value());
+    ASSERT_GE(SAMPLES->size(), 2);
+    EXPECT_DOUBLE_EQ(SAMPLES->front().x, -2);
+    EXPECT_DOUBLE_EQ(SAMPLES->back().x, 2);
+
+    for (const auto& sample : *SAMPLES) {
+        ASSERT_TRUE(sample.y.has_value()) << sample.x;
+        EXPECT_NEAR(*sample.y, (sample.x * sample.x) - 1, 1e-9);
+    }
+}
+
+TEST(Evaluator, leavesGapsWhereItsNotReal) {
+    const auto ROOT = evaluator().sample("√(x)", -2, 2, 5);
+
+    ASSERT_TRUE(ROOT.has_value());
+    for (const auto& sample : *ROOT) {
+        EXPECT_EQ(sample.y.has_value(), sample.x >= 0) << sample.x;
+    }
+
+    const auto INVERSE = evaluator().sample("1/x", -2, 2, 5);
+
+    ASSERT_TRUE(INVERSE.has_value());
+    for (const auto& sample : *INVERSE) {
+        EXPECT_EQ(sample.y.has_value(), sample.x != 0) << sample.x;
+    }
+}
+
+TEST(Evaluator, samplesWithTheAngleUnit) {
+    const auto DEGREES = evaluator().sample("sin(x)", 0, 90, 10);
+
+    ASSERT_TRUE(DEGREES.has_value());
+    EXPECT_NEAR(DEGREES->back().y.value_or(0), 1, 1e-9);
+
+    evaluator().setAngleUnit(ANGLE_RADIANS);
+    const auto RADIANS = evaluator().sample("sin(x)", 0, 90, 10);
+    evaluator().setAngleUnit(ANGLE_DEGREES);
+
+    ASSERT_TRUE(RADIANS.has_value());
+    EXPECT_NEAR(RADIANS->back().y.value_or(0), std::sin(90), 1e-9);
+}
+
+TEST(Evaluator, failsWithoutAGraph) {
+    for (const auto& expression : {"", " ", "2+", "abc(x)"}) {
+        EXPECT_FALSE(evaluator().sample(expression, -1, 1, 10).has_value()) << expression;
     }
 }
