@@ -40,11 +40,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797973845,
-        "narHash": "sha256-D8tma2q2Cp7ERDbGiDgHPATIF4DGfchGZ0i7E5baiNk=",
+        "lastModified": 1798031036,
+        "narHash": "sha256-K3WFTR5hacIUCPsOskmv60CYUO7yzChZ9zZuozNYCJ0=",
         "owner": "hyprwm",
         "repo": "hyprgraphics",
-        "rev": "11e494b8310d51173198b9a8dae7150521063fe4",
+        "rev": "675804ec7b4f7f72035b6fe67942e2c4334eeb65",
         "type": "github"
       },
       "original": {
@@ -103,11 +103,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797979021,
-        "narHash": "sha256-OHcWPoW0C/F9Iq08K49ze6CmHEHSWSvWZeEJTugO7+w=",
+        "lastModified": 1798031940,
+        "narHash": "sha256-ITtGRelQubtwrJORfoTLTqXF0R/ze3yiLb132A3KIlQ=",
         "owner": "hyprwm",
         "repo": "hyprtoolkit",
-        "rev": "60d442df702d5bc65d7c4afe3c74284b1eedeec5",
+        "rev": "01c6026d8483488fb14ec11ecf8031a095548b52",
         "type": "github"
       },
       "original": {
