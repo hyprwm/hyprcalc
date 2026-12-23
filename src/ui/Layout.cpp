@@ -93,10 +93,10 @@ Layout::SLayout Layout::compute(const Vector2D& windowSize, eMode mode) {
     const auto SPARE_HEIGHT = AREA.y - ((KEY.y * CHOSEN.keys.y) + CHOSEN.gaps.y);
 
     if (SPARE_WIDTH >= MIN_HISTORY_SIZE.x) {
-        layout.history      = HISTORY_BESIDE;
-        layout.historyWidth = std::floor(std::min(SPARE_WIDTH, MAX_HISTORY_WIDTH));
+        layout.panel      = PANEL_BESIDE;
+        layout.panelWidth = std::floor(std::min(SPARE_WIDTH, MAX_HISTORY_WIDTH));
     } else if (SPARE_HEIGHT >= MIN_HISTORY_SIZE.y)
-        layout.history = HISTORY_ABOVE;
+        layout.panel = PANEL_ABOVE;
 
     return layout;
 }

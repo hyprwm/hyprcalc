@@ -89,8 +89,8 @@ class CCalculator {
     UP<CKeypad>                           m_basicKeypad;
     UP<CHistoryPanel>                     m_historyPanel;
     SP<Hyprtoolkit::CButtonElement>       m_historyToggle;
-    SP<Hyprtoolkit::CNullElement>         m_historyAbove;
-    SP<Hyprtoolkit::CNullElement>         m_historyBeside;
+    SP<Hyprtoolkit::CNullElement>         m_panelAbove;
+    SP<Hyprtoolkit::CNullElement>         m_panelBeside;
 
     eMode                                 m_mode = MODE_BASIC;
     Hyprutils::Math::Vector2D             m_windowSize;

@@ -10,13 +10,14 @@ enum eMode : uint8_t {
     MODE_SCIENTIFIC,
 };
 
-enum eHistoryPlace : uint8_t {
+// of what goes with the display and the keys
+enum ePanelPlace : uint8_t {
     // there's no room for it
-    HISTORY_NONE = 0,
+    PANEL_NONE = 0,
     // what the keys leave above the display
-    HISTORY_ABOVE,
+    PANEL_ABOVE,
     // next to the display and the keys
-    HISTORY_BESIDE,
+    PANEL_BESIDE,
 };
 
 namespace Layout {
@@ -38,10 +39,10 @@ namespace Layout {
         // the scientific keys go above the basic ones, not next to them
         bool stacked = false;
 
-        // if there's room for it
-        eHistoryPlace history = HISTORY_NONE;
+        // where the history goes, if there's room for it
+        ePanelPlace panel = PANEL_NONE;
         // beside the column
-        double historyWidth = 0;
+        double panelWidth = 0;
     };
 
     SLayout compute(const Hyprutils::Math::Vector2D& windowSize, eMode mode);

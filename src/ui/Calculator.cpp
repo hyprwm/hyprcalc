@@ -88,11 +88,11 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
     m_column->addChild(m_keypads);
 
     // the history goes in one of these, if there's room for it
-    m_historyAbove = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
-    m_historyAbove->setGrow(true);
-    m_column->insertChild(m_historyAbove, 0);
+    m_panelAbove = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})->commence();
+    m_panelAbove->setGrow(true);
+    m_column->insertChild(m_panelAbove, 0);
 
-    m_historyBeside = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {0.0, 1.0}})->commence();
+    m_panelBeside = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {0.0, 1.0}})->commence();
 
     const auto BODY = CRowLayoutBuilder::begin()
                           ->gap(Layout::GAP)
@@ -100,7 +100,7 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
                           ->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.0, 0.0}})
                           ->commence();
     BODY->setGrow(true);
-    BODY->addChild(m_historyBeside);
+    BODY->addChild(m_panelBeside);
     BODY->addChild(m_column);
 
     m_layout = CColumnLayoutBuilder::begin()
@@ -277,27 +277,27 @@ void CCalculator::relayout() {
     m_column->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {LAYOUT.columnWidth, 1.0}})->commence();
 
     // it can't be shown without the room for it, and shouldn't look like it is
-    const bool ROOM = LAYOUT.history != HISTORY_NONE;
+    const bool ROOM = LAYOUT.panel != PANEL_NONE;
     m_historyToggle->rebuild()->enabled(ROOM)->accent(ROOM && m_historyShown)->commence();
 
-    const auto PLACE  = m_historyShown ? LAYOUT.history : HISTORY_NONE;
+    const auto PLACE  = m_historyShown ? LAYOUT.panel : PANEL_NONE;
     const auto PANEL  = m_historyPanel->element();
-    const auto BESIDE = PLACE == HISTORY_BESIDE;
+    const auto BESIDE = PLACE == PANEL_BESIDE;
 
-    m_historyAbove->removeChild(PANEL);
-    m_historyBeside->removeChild(PANEL);
+    m_panelAbove->removeChild(PANEL);
+    m_panelBeside->removeChild(PANEL);
 
-    if (PLACE == HISTORY_ABOVE)
-        m_historyAbove->addChild(PANEL);
+    if (PLACE == PANEL_ABOVE)
+        m_panelAbove->addChild(PANEL);
     else if (BESIDE)
-        m_historyBeside->addChild(PANEL);
+        m_panelBeside->addChild(PANEL);
 
-    m_historyAbove->setVisible(PLACE == HISTORY_ABOVE);
-    m_historyBeside->setVisible(BESIDE);
-    m_historyBeside->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {LAYOUT.historyWidth, 1.0}})->commence();
+    m_panelAbove->setVisible(PLACE == PANEL_ABOVE);
+    m_panelBeside->setVisible(BESIDE);
+    m_panelBeside->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {LAYOUT.panelWidth, 1.0}})->commence();
 
     // over everything under it
-    const auto WIDTH = LAYOUT.columnWidth + (BESIDE ? Layout::GAP + LAYOUT.historyWidth : 0.0);
+    const auto WIDTH = LAYOUT.columnWidth + (BESIDE ? Layout::GAP + LAYOUT.panelWidth : 0.0);
     m_topBar->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {WIDTH, 1.0}})->commence();
 }
 
