@@ -12,7 +12,10 @@ hyprcalc
 - `Enter` or `=` replace it with the result, to go on from. `ans` is the last one
 - `*`, `/` and `-` are typed as `×`, `÷` and `−`
 - `Esc` clears it
-- The dropdown on top, or `--scientific`, shows the scientific keys and the angle unit
+- The dropdown on top, or `--mode`, picks the mode:
+  - `basic`
+  - `scientific` has the scientific keys and the angle unit
+  - `graphing` draws what's typed in with `x` as it's typed. Drag it around, scroll to zoom, hover it to see the points
 - What's been calculated is kept while it's open, if there's room for it. Click a result to type it in, `History` hides it
 
 See `--help` for more.
