@@ -4,8 +4,10 @@
 #include "../helpers/Memory.hpp"
 #include "../math/Evaluator.hpp"
 
+#include <optional>
 #include <vector>
 
+#include <hyprutils/math/Vector2D.hpp>
 #include <hyprutils/signal/Signal.hpp>
 
 namespace Hyprgraphics {
@@ -42,12 +44,16 @@ class CGraph {
     void plot(std::vector<SSample>&& samples);
 
     struct {
-        // it was moved around, it needs new samples
+        // it was dragged or zoomed, it needs new samples
         Hyprutils::Signal::CSignalT<> viewChanged;
     } m_events;
 
   private:
-    void                               draw(Hyprgraphics::CPixelBuffer& buffer, const Hyprtoolkit::SCanvasDrawDetails& details);
+    void draw(Hyprgraphics::CPixelBuffer& buffer, const Hyprtoolkit::SCanvasDrawDetails& details);
+    // dragging and scrolling
+    void listenToMouse();
+    // by the user, it's drawn right away and sampled once it settles
+    void                               moved();
 
     WP<Hyprtoolkit::IBackend>          m_backend;
     SP<Hyprtoolkit::CRectangleElement> m_background;
@@ -55,4 +61,12 @@ class CGraph {
 
     CViewport                          m_viewport;
     std::vector<SSample>               m_samples;
+
+    // on the canvas
+    std::optional<Hyprutils::Math::Vector2D> m_pointer;
+    std::optional<Hyprutils::Math::Vector2D> m_dragFrom;
+
+    // gone with it, for what's still queued
+    SP<bool> m_alive        = makeShared<bool>(true);
+    bool     m_changeQueued = false;
 };

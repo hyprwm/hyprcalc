@@ -16,6 +16,8 @@ using namespace Hyprutils::Math;
 // in logical pixels
 constexpr double GRID_SPACING = 40;
 constexpr double CURVE_WIDTH  = 2.5;
+// how much a scroll zooms, a wheel's notch is about 15
+constexpr double ZOOM_PER_SCROLL = 0.01;
 
 CGraph::CGraph(SP<IBackend> backend) : m_backend(backend) {
     const auto WEAK = WP<IBackend>{backend};
@@ -37,6 +39,8 @@ CGraph::CGraph(SP<IBackend> backend) : m_backend(backend) {
     m_canvas->setMargin(backend->getPalette()->m_vars.smallRounding);
 
     m_background->addChild(m_canvas);
+
+    listenToMouse();
 }
 
 SP<IElement> CGraph::element() const {
@@ -54,6 +58,68 @@ void CGraph::resetView() {
 void CGraph::plot(std::vector<SSample>&& samples) {
     m_samples = std::move(samples);
     m_canvas->redraw();
+}
+
+void CGraph::listenToMouse() {
+    m_canvas->setReceivesMouse(true);
+    m_canvas->setPointerShape(HT_POINTER_GRAB);
+
+    m_canvas->setMouseButton2([this](const Input::SMouseButtonEvent& event) {
+        if (event.button != Input::MOUSE_BUTTON_LEFT)
+            return;
+
+        m_dragFrom = event.down ? std::optional{event.local} : std::nullopt;
+        m_canvas->setPointerShape(event.down ? HT_POINTER_GRABBING : HT_POINTER_GRAB);
+    });
+
+    m_canvas->setMouseMove([this](const Vector2D& local) {
+        m_pointer = local;
+
+        if (!m_dragFrom)
+            return;
+
+        m_viewport.setSize(m_canvas->size());
+        m_viewport.pan(local - *m_dragFrom);
+        m_dragFrom = local;
+
+        moved();
+    });
+
+    // the button can't be let go of where it's not seen
+    m_canvas->setMouseLeave([this] {
+        m_pointer.reset();
+        m_dragFrom.reset();
+        m_canvas->setPointerShape(HT_POINTER_GRAB);
+    });
+
+    m_canvas->setMouseAxis2([this](const Input::SAxisEvent& event) {
+        if (event.axis != Input::AXIS_AXIS_VERTICAL)
+            return;
+
+        // down is out
+        m_viewport.setSize(m_canvas->size());
+        m_viewport.zoom(std::exp(-event.delta * ZOOM_PER_SCROLL), m_pointer.value_or(m_viewport.size() / 2.0));
+
+        moved();
+    });
+}
+
+void CGraph::moved() {
+    // with what was sampled, until there's more
+    m_canvas->redraw();
+
+    // a mouse moves up to a thousand times a second, it's sampled once for all of them
+    if (m_changeQueued)
+        return;
+
+    m_changeQueued = true;
+    m_backend->addIdle([this, alive = WP<bool>{m_alive}] {
+        if (!alive)
+            return;
+
+        m_changeQueued = false;
+        m_events.viewChanged.emit();
+    });
 }
 
 void CGraph::draw(Hyprgraphics::CPixelBuffer& buffer, const SCanvasDrawDetails& details) {
