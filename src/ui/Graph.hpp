@@ -46,6 +46,8 @@ class CGraph {
     struct {
         // it was dragged or zoomed, it needs new samples
         Hyprutils::Signal::CSignalT<> viewChanged;
+        // the point of the curve under the pointer, none if it's not on it anymore
+        Hyprutils::Signal::CSignalT<std::optional<Hyprutils::Math::Vector2D>> traced;
     } m_events;
 
   private:
@@ -53,7 +55,9 @@ class CGraph {
     // dragging and scrolling
     void listenToMouse();
     // by the user, it's drawn right away and sampled once it settles
-    void                               moved();
+    void moved();
+    // what's under the pointer now
+    void                               trace();
 
     WP<Hyprtoolkit::IBackend>          m_backend;
     SP<Hyprtoolkit::CRectangleElement> m_background;
@@ -65,6 +69,7 @@ class CGraph {
     // on the canvas
     std::optional<Hyprutils::Math::Vector2D> m_pointer;
     std::optional<Hyprutils::Math::Vector2D> m_dragFrom;
+    std::optional<Hyprutils::Math::Vector2D> m_traced;
 
     // gone with it, for what's still queued
     SP<bool> m_alive        = makeShared<bool>(true);

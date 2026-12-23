@@ -17,6 +17,7 @@
 #include <hyprtoolkit/system/Icons.hpp>
 #include <hyprtoolkit/window/Window.hpp>
 
+#include <format>
 #include <optional>
 
 #include <xkbcommon/xkbcommon-keysyms.h>
@@ -42,6 +43,17 @@ constexpr size_t SWAPPED_COLUMN = 3;
 
 // it's denser where it bends on its own
 constexpr size_t GRAPH_SAMPLES = 800;
+
+// of a traced point, as long as it's still readable. With a − like the results have
+static std::string coordinate(double value) {
+    auto       text  = std::format("{:.6g}", value);
+    const auto MINUS = text.find('-');
+
+    if (MINUS != std::string::npos)
+        text.replace(MINUS, 1, "−");
+
+    return text;
+}
 
 // typed in as it's on the keypad
 static std::optional<std::string> keypadText(const std::string& typed) {
@@ -141,6 +153,15 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
         m_display->focus();
     });
     m_listeners.viewChanged  = m_graph->m_events.viewChanged.listen([this] { replot(); });
+    m_listeners.traced       = m_graph->m_events.traced.listen([this](std::optional<Vector2D> point) {
+        // there's no error if there's a curve to trace
+        if (!point) {
+            m_display->clearResult();
+            return;
+        }
+
+        m_display->showPreview(std::format("x = {}, y = {}", coordinate(point->x), coordinate(point->y)));
+    });
 
     m_window->m_rootElement->addChild(BACKGROUND);
     m_window->m_rootElement->addChild(m_layout);

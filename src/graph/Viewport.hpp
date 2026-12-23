@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -36,6 +37,8 @@ class CViewport {
 
     // the samples as lines on the screen, broken where there's a gap or it jumps across the screen, like tan(x) does
     std::vector<std::vector<Hyprutils::Math::Vector2D>> curve(std::span<const SSample> samples) const;
+    // the sample closest across to a point on the screen, none if it's a gap. They go left to right
+    std::optional<Hyprutils::Math::Vector2D> trace(std::span<const SSample> samples, const Hyprutils::Math::Vector2D& point) const;
 
   private:
     double                    unitsPerPixel() const;

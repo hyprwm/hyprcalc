@@ -115,5 +115,6 @@ class CCalculator {
         Hyprutils::Signal::CHyprSignalListener picked;
         Hyprutils::Signal::CHyprSignalListener cleared;
         Hyprutils::Signal::CHyprSignalListener viewChanged;
+        Hyprutils::Signal::CHyprSignalListener traced;
     } m_listeners;
 };

@@ -74,6 +74,22 @@ TEST(Viewport, gridStepsAreRound) {
     EXPECT_NEAR(VIEWPORT.gridStep(3), 0.2, 1e-12);
 }
 
+TEST(Viewport, tracesTheClosestSample) {
+    const auto                 VIEWPORT = viewport({400, 300});
+    const std::vector<SSample> SAMPLES  = {{.x = -2, .y = 4}, {.x = -1, .y = 1}, {.x = 0}, {.x = 1, .y = 1}};
+
+    const auto                 AT = [&](double x) { return VIEWPORT.trace(SAMPLES, VIEWPORT.toScreen({x, 100.0})); };
+
+    EXPECT_EQ(AT(-1.6), (Vector2D{-2, 4}));
+    EXPECT_EQ(AT(-1.4), (Vector2D{-1, 1}));
+    EXPECT_EQ(AT(-0.2), std::nullopt);
+    // past the ends, it's the last there is
+    EXPECT_EQ(AT(-9), (Vector2D{-2, 4}));
+    EXPECT_EQ(AT(9), (Vector2D{1, 1}));
+
+    EXPECT_EQ(VIEWPORT.trace({}, {}), std::nullopt);
+}
+
 TEST(Viewport, curveBreaksAtGaps) {
     const auto                 VIEWPORT = viewport({400, 300});
     const std::vector<SSample> SAMPLES  = {{.x = -2, .y = 1}, {.x = -1, .y = 2}, {.x = 0}, {.x = 1, .y = 2}, {.x = 2, .y = 1}};

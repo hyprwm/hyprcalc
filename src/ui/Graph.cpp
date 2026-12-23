@@ -18,6 +18,9 @@ constexpr double GRID_SPACING = 40;
 constexpr double CURVE_WIDTH  = 2.5;
 // how much a scroll zooms, a wheel's notch is about 15
 constexpr double ZOOM_PER_SCROLL = 0.01;
+constexpr double TRACE_RADIUS    = 4.5;
+// around it, so it stands out from the curve
+constexpr double TRACE_OUTLINE = 2;
 
 CGraph::CGraph(SP<IBackend> backend) : m_backend(backend) {
     const auto WEAK = WP<IBackend>{backend};
@@ -58,6 +61,10 @@ void CGraph::resetView() {
 void CGraph::plot(std::vector<SSample>&& samples) {
     m_samples = std::move(samples);
     m_canvas->redraw();
+
+    // the curve under it moved, and what was shown of it was replaced
+    m_traced.reset();
+    trace();
 }
 
 void CGraph::listenToMouse() {
@@ -75,14 +82,15 @@ void CGraph::listenToMouse() {
     m_canvas->setMouseMove([this](const Vector2D& local) {
         m_pointer = local;
 
-        if (!m_dragFrom)
-            return;
+        if (m_dragFrom) {
+            m_viewport.setSize(m_canvas->size());
+            m_viewport.pan(local - *m_dragFrom);
+            m_dragFrom = local;
 
-        m_viewport.setSize(m_canvas->size());
-        m_viewport.pan(local - *m_dragFrom);
-        m_dragFrom = local;
+            moved();
+        }
 
-        moved();
+        trace();
     });
 
     // the button can't be let go of where it's not seen
@@ -90,6 +98,8 @@ void CGraph::listenToMouse() {
         m_pointer.reset();
         m_dragFrom.reset();
         m_canvas->setPointerShape(HT_POINTER_GRAB);
+
+        trace();
     });
 
     m_canvas->setMouseAxis2([this](const Input::SAxisEvent& event) {
@@ -101,6 +111,7 @@ void CGraph::listenToMouse() {
         m_viewport.zoom(std::exp(-event.delta * ZOOM_PER_SCROLL), m_pointer.value_or(m_viewport.size() / 2.0));
 
         moved();
+        trace();
     });
 }
 
@@ -120,6 +131,18 @@ void CGraph::moved() {
         m_changeQueued = false;
         m_events.viewChanged.emit();
     });
+}
+
+void CGraph::trace() {
+    const auto TRACED = m_pointer ? m_viewport.trace(m_samples, *m_pointer) : std::nullopt;
+
+    // the pointer moves a lot, mostly along the same sample
+    if (TRACED == m_traced)
+        return;
+
+    m_traced = TRACED;
+    m_canvas->redraw();
+    m_events.traced.emit(m_traced);
 }
 
 void CGraph::draw(Hyprgraphics::CPixelBuffer& buffer, const SCanvasDrawDetails& details) {
@@ -161,4 +184,11 @@ void CGraph::draw(Hyprgraphics::CPixelBuffer& buffer, const SCanvasDrawDetails& 
 
         raster.polyline(line, CURVE_WIDTH * SCALE, PALETTE->m_colors.accent);
     }
+
+    if (!m_traced)
+        return;
+
+    const auto TRACED = m_viewport.toScreen(*m_traced) * SCALE;
+    raster.disc(TRACED, (TRACE_RADIUS + TRACE_OUTLINE) * SCALE, PALETTE->m_colors.base);
+    raster.disc(TRACED, TRACE_RADIUS * SCALE, PALETTE->m_colors.accent);
 }

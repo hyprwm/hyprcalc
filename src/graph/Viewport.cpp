@@ -103,6 +103,24 @@ std::vector<std::vector<Vector2D>> CViewport::curve(std::span<const SSample> sam
     return lines;
 }
 
+std::optional<Vector2D> CViewport::trace(std::span<const SSample> samples, const Vector2D& point) const {
+    if (samples.empty())
+        return std::nullopt;
+
+    const auto X     = toGraph(point).x;
+    const auto AFTER = std::ranges::lower_bound(samples, X, {}, &SSample::x);
+
+    // or the one before it, if it's closer
+    auto nearest = AFTER;
+    if (AFTER == samples.end() || (AFTER != samples.begin() && X - std::prev(AFTER)->x < AFTER->x - X))
+        nearest = std::prev(AFTER);
+
+    if (!nearest->y)
+        return std::nullopt;
+
+    return Vector2D{nearest->x, *nearest->y};
+}
+
 double CViewport::unitsPerPixel() const {
     // it's not laid out yet
     return m_span / std::max(m_size.x, 1.0);
