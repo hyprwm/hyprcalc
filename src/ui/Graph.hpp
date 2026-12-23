@@ -1,0 +1,58 @@
+#pragma once
+
+#include "../graph/Viewport.hpp"
+#include "../helpers/Memory.hpp"
+#include "../math/Evaluator.hpp"
+
+#include <vector>
+
+#include <hyprutils/signal/Signal.hpp>
+
+namespace Hyprgraphics {
+    class CPixelBuffer;
+}
+
+namespace Hyprtoolkit {
+    struct SCanvasDrawDetails;
+
+    class CCanvasElement;
+    class CRectangleElement;
+    class IBackend;
+    class IElement;
+}
+
+// a function drawn on a grid
+class CGraph {
+  public:
+    CGraph(SP<Hyprtoolkit::IBackend> backend);
+    ~CGraph() = default;
+
+    CGraph(const CGraph&) = delete;
+    CGraph(CGraph&&)      = delete;
+
+    // as big as what it's put in
+    SP<Hyprtoolkit::IElement> element() const;
+
+    // what's shown, what to sample
+    const CViewport& viewport() const;
+    // to where it starts, it needs new samples after
+    void resetView();
+
+    // what's drawn, nothing if it's empty
+    void plot(std::vector<SSample>&& samples);
+
+    struct {
+        // it was moved around, it needs new samples
+        Hyprutils::Signal::CSignalT<> viewChanged;
+    } m_events;
+
+  private:
+    void                               draw(Hyprgraphics::CPixelBuffer& buffer, const Hyprtoolkit::SCanvasDrawDetails& details);
+
+    WP<Hyprtoolkit::IBackend>          m_backend;
+    SP<Hyprtoolkit::CRectangleElement> m_background;
+    SP<Hyprtoolkit::CCanvasElement>    m_canvas;
+
+    CViewport                          m_viewport;
+    std::vector<SSample>               m_samples;
+};
