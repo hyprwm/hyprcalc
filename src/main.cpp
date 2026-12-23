@@ -3,14 +3,29 @@
 
 #include <hyprutils/cli/ArgumentParser.hpp>
 
+#include <array>
 #include <format>
+#include <optional>
 #include <print>
+#include <string_view>
 
 using namespace Hyprutils::CLI;
 
 static bool registerOptions(CArgumentParser& parser) {
-    return parser.registerBoolOption("scientific", "s", "Start in the scientific mode") && parser.registerBoolOption("verbose", "", "Enable more logging") &&
+    return parser.registerStringOption("mode", "m", "Start in a mode: basic, scientific or graphing") && parser.registerBoolOption("verbose", "", "Enable more logging") &&
         parser.registerBoolOption("help", "h", "Show the help menu");
+}
+
+// in the order of eMode
+constexpr std::array<std::string_view, 3> MODE_NAMES = {"basic", "scientific", "graphing"};
+
+static std::optional<eMode>               modeNamed(std::string_view name) {
+    for (size_t i = 0; i < MODE_NAMES.size(); ++i) {
+        if (MODE_NAMES[i] == name)
+            return sc<eMode>(i);
+    }
+
+    return std::nullopt;
 }
 
 int main(int argc, const char** argv) {
@@ -36,5 +51,13 @@ int main(int argc, const char** argv) {
     if (parser.getBool("verbose").value_or(false))
         g_logger->setLogLevel(LOG_TRACE);
 
-    return CApp{parser.getBool("scientific").value_or(false) ? MODE_SCIENTIFIC : MODE_BASIC}.run();
+    const auto NAME = parser.getString("mode").value_or("basic");
+    const auto MODE = modeNamed(NAME);
+
+    if (!MODE) {
+        g_logger->log(LOG_ERR, "There's no mode named {}, it can be basic, scientific or graphing", NAME);
+        return 1;
+    }
+
+    return CApp{*MODE}.run();
 }
