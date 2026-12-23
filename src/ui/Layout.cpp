@@ -25,6 +25,11 @@ constexpr Vector2D MIN_HISTORY_SIZE = {220, 120};
 // it's a list, any wider is a waste
 constexpr double MAX_HISTORY_WIDTH = 360;
 
+// of the room the keys get at most, the graph gets the rest
+constexpr double GRAPH_KEYS_SHARE = 0.45;
+// from this wide, the graph goes beside the keys rather than above them
+constexpr double GRAPH_BESIDE_ASPECT = 1.25;
+
 constexpr size_t KEYPAD_ROWS    = 5;
 constexpr size_t KEYPAD_COLUMNS = 4;
 
@@ -62,35 +67,50 @@ static double comfort(const Vector2D& key) {
     return std::min({key.x / MIN_KEY_WIDTH, key.y / MIN_KEY_HEIGHT, 1.0});
 }
 
-Layout::SLayout Layout::compute(const Vector2D& windowSize, eMode mode) {
-    const auto AREA = windowSize - overhead();
+struct SColumn {
+    Layout::SLayout layout;
+    // of the keys, without the display
+    double keysHeight = 0;
+};
+
+// the keys, in the area for them
+static SColumn column(const Vector2D& area, eMode mode) {
+    const bool TWO_KEYPADS = mode != MODE_BASIC;
 
     // the scientific keys go on top of the basic ones if they'd be less cramped there
-    const auto SIDE    = arrangement(mode == MODE_SCIENTIFIC ? 2 : 1, 1);
+    const auto SIDE    = arrangement(TWO_KEYPADS ? 2 : 1, 1);
     const auto STACKED = arrangement(1, 2);
-    const bool STACK   = mode == MODE_SCIENTIFIC && comfort(keySize(AREA, STACKED)) > comfort(keySize(AREA, SIDE));
+    const bool STACK   = TWO_KEYPADS && comfort(keySize(area, STACKED)) > comfort(keySize(area, SIDE));
 
     const auto CHOSEN = STACK ? STACKED : SIDE;
-    const auto KEY    = keySize(AREA, CHOSEN);
+    const auto KEY    = keySize(area, CHOSEN);
 
     // narrow keys have long labels, sin⁻¹ and the like
     const auto FONT_SCALE = std::min(KEY.y / FULL_FONT_KEY_SIZE.y, KEY.x / FULL_FONT_KEY_SIZE.x);
 
     // flat keys are narrow too, the top bar and the display still need the room
     const auto BASIC        = arrangement(1, 1);
-    const auto MIN_WIDTH    = std::min(AREA.x, (MIN_KEY_WIDTH * BASIC.keys.x) + BASIC.gaps.x);
+    const auto MIN_WIDTH    = std::min(area.x, (MIN_KEY_WIDTH * BASIC.keys.x) + BASIC.gaps.x);
     const auto COLUMN_WIDTH = std::max((KEY.x * CHOSEN.keys.x) + CHOSEN.gaps.x, MIN_WIDTH);
 
-    SLayout    layout = {
-        .keySize     = KEY,
-        .fontScale   = std::clamp(sc<float>(FONT_SCALE), MIN_FONT_SCALE, MAX_FONT_SCALE),
-        .columnWidth = COLUMN_WIDTH,
-        .stacked     = STACK,
+    return {
+        .layout =
+            {
+                .keySize     = KEY,
+                .fontScale   = std::clamp(sc<float>(FONT_SCALE), MIN_FONT_SCALE, MAX_FONT_SCALE),
+                .columnWidth = COLUMN_WIDTH,
+                .stacked     = STACK,
+            },
+        .keysHeight = (KEY.y * CHOSEN.keys.y) + CHOSEN.gaps.y,
     };
+}
+
+static Layout::SLayout withHistory(const Vector2D& area, eMode mode) {
+    auto [layout, keysHeight] = column(area, mode);
 
     // beside it, it's as tall as the window. Otherwise above the display, in what the keys leave
-    const auto SPARE_WIDTH  = AREA.x - COLUMN_WIDTH - GAP;
-    const auto SPARE_HEIGHT = AREA.y - ((KEY.y * CHOSEN.keys.y) + CHOSEN.gaps.y);
+    const auto SPARE_WIDTH  = area.x - layout.columnWidth - Layout::GAP;
+    const auto SPARE_HEIGHT = area.y - keysHeight;
 
     if (SPARE_WIDTH >= MIN_HISTORY_SIZE.x) {
         layout.panel      = PANEL_BESIDE;
@@ -99,6 +119,29 @@ Layout::SLayout Layout::compute(const Vector2D& windowSize, eMode mode) {
         layout.panel = PANEL_ABOVE;
 
     return layout;
+}
+
+// it's what the mode is for, so it's always there and the keys make room for it
+static Layout::SLayout withGraph(const Vector2D& area, bool wide) {
+    if (!wide) {
+        auto layout  = column({area.x, area.y * GRAPH_KEYS_SHARE}, MODE_GRAPHING).layout;
+        layout.panel = PANEL_ABOVE;
+        return layout;
+    }
+
+    auto layout       = column({area.x * GRAPH_KEYS_SHARE, area.y}, MODE_GRAPHING).layout;
+    layout.panel      = PANEL_BESIDE;
+    layout.panelWidth = std::floor(area.x - layout.columnWidth - Layout::GAP);
+    return layout;
+}
+
+Layout::SLayout Layout::compute(const Vector2D& windowSize, eMode mode) {
+    const auto AREA = windowSize - overhead();
+
+    if (mode == MODE_GRAPHING)
+        return withGraph(AREA, windowSize.x >= windowSize.y * GRAPH_BESIDE_ASPECT);
+
+    return withHistory(AREA, mode);
 }
 
 Vector2D Layout::minimumWindowSize() {

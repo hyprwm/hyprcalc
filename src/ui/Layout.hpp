@@ -8,6 +8,7 @@
 enum eMode : uint8_t {
     MODE_BASIC = 0,
     MODE_SCIENTIFIC,
+    MODE_GRAPHING,
 };
 
 // of what goes with the display and the keys
@@ -39,7 +40,7 @@ namespace Layout {
         // the scientific keys go above the basic ones, not next to them
         bool stacked = false;
 
-        // where the history goes, if there's room for it
+        // where the history goes if there's room for it, or the graph
         ePanelPlace panel = PANEL_NONE;
         // beside the column
         double panelWidth = 0;

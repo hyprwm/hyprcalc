@@ -49,6 +49,25 @@ TEST(Layout, historyGoesWhereTheresRoom) {
     EXPECT_EQ(Layout::compute({760, 600}, MODE_SCIENTIFIC).panel, PANEL_NONE);
 }
 
+TEST(Layout, graphGoesAboveOrBesideTheKeys) {
+    const auto TALL = Layout::compute({720, 800}, MODE_GRAPHING);
+    EXPECT_EQ(TALL.panel, PANEL_ABOVE);
+
+    // the graph above the display gets more than the keys under it
+    const auto AREA = Vector2D{720, 800} - Vector2D{Layout::MARGIN * 2, (Layout::MARGIN * 2) + Layout::TOP_BAR_HEIGHT + Layout::DISPLAY_HEIGHT + (Layout::GAP * 2)};
+    const auto KEYS = (TALL.keySize.y * 5) + (Layout::KEY_GAP * 4);
+    EXPECT_GT(AREA.y - KEYS - Layout::GAP, KEYS);
+
+    const auto WIDE = Layout::compute({1100, 600}, MODE_GRAPHING);
+    EXPECT_EQ(WIDE.panel, PANEL_BESIDE);
+    EXPECT_GT(WIDE.panelWidth, WIDE.columnWidth);
+    EXPECT_LE(WIDE.columnWidth + Layout::GAP + WIDE.panelWidth, 1100 - (Layout::MARGIN * 2));
+}
+
+TEST(Layout, graphIsThereInTheSmallestWindow) {
+    EXPECT_NE(Layout::compute(Layout::minimumWindowSize(), MODE_GRAPHING).panel, PANEL_NONE);
+}
+
 TEST(Layout, scientificKeysStackWhereTheyreLessCramped) {
     EXPECT_TRUE(Layout::compute({360, 1000}, MODE_SCIENTIFIC).stacked);
     EXPECT_FALSE(Layout::compute({720, 560}, MODE_SCIENTIFIC).stacked);

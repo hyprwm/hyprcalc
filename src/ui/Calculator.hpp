@@ -27,6 +27,7 @@ namespace Hyprtoolkit {
 }
 
 class CDisplay;
+class CGraph;
 class CHistoryPanel;
 class CKeypad;
 class CSegmented;
@@ -55,6 +56,8 @@ class CCalculator {
     std::vector<std::vector<SKey>> scientificKeys();
     // types it in
     SKey key(std::string&& label, std::string&& text);
+    // mod, or x when graphing
+    SKey swappedKey();
 
     void setMode(eMode mode);
     // shows what the mode has
@@ -73,7 +76,9 @@ class CCalculator {
     // what it'd be equal to, as it's typed
     void updatePreview();
     // = or Enter, the result replaces what's typed
-    void                                  calculate();
+    void calculate();
+    // what's typed in, for what the graph shows
+    void                                  replot();
 
     WP<Hyprtoolkit::IBackend>             m_backend;
     SP<Hyprtoolkit::IWindow>              m_window;
@@ -88,6 +93,7 @@ class CCalculator {
     UP<CKeypad>                           m_scientificKeypad;
     UP<CKeypad>                           m_basicKeypad;
     UP<CHistoryPanel>                     m_historyPanel;
+    UP<CGraph>                            m_graph;
     SP<Hyprtoolkit::CButtonElement>       m_historyToggle;
     SP<Hyprtoolkit::CNullElement>         m_panelAbove;
     SP<Hyprtoolkit::CNullElement>         m_panelBeside;
@@ -108,5 +114,6 @@ class CCalculator {
         Hyprutils::Signal::CHyprSignalListener history;
         Hyprutils::Signal::CHyprSignalListener picked;
         Hyprutils::Signal::CHyprSignalListener cleared;
+        Hyprutils::Signal::CHyprSignalListener viewChanged;
     } m_listeners;
 };

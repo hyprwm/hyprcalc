@@ -1,5 +1,6 @@
 #include "Calculator.hpp"
 #include "Display.hpp"
+#include "Graph.hpp"
 #include "HistoryPanel.hpp"
 #include "Keypad.hpp"
 #include "Layout.hpp"
@@ -33,6 +34,14 @@ constexpr size_t   TOP_BAR_GAP         = 8;
 // the scientific keypad comes next to the basic one
 constexpr Vector2D BASIC_SIZE      = {360, 560};
 constexpr Vector2D SCIENTIFIC_SIZE = {720, 560};
+constexpr Vector2D GRAPHING_SIZE   = {720, 800};
+
+// mod's place on the scientific keypad, x takes it when graphing
+constexpr size_t SWAPPED_ROW    = 4;
+constexpr size_t SWAPPED_COLUMN = 3;
+
+// it's denser where it bends on its own
+constexpr size_t GRAPH_SAMPLES = 800;
 
 // typed in as it's on the keypad
 static std::optional<std::string> keypadText(const std::string& typed) {
@@ -65,6 +74,7 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
     m_scientificKeypad = makeUnique<CKeypad>(scientificKeys());
     m_basicKeypad      = makeUnique<CKeypad>(basicKeys());
     m_historyPanel     = makeUnique<CHistoryPanel>(backend);
+    m_graph            = makeUnique<CGraph>(backend);
     m_historyPanel->setEntries(m_history.entries());
 
     buildTopBar();
@@ -130,6 +140,7 @@ CCalculator::CCalculator(SP<IBackend> backend, eMode mode) : m_backend(backend),
         m_history.clear();
         m_display->focus();
     });
+    m_listeners.viewChanged  = m_graph->m_events.viewChanged.listen([this] { replot(); });
 
     m_window->m_rootElement->addChild(BACKGROUND);
     m_window->m_rootElement->addChild(m_layout);
@@ -153,7 +164,7 @@ bool CCalculator::open() {
 
 void CCalculator::buildTopBar() {
     m_modes = CComboboxBuilder::begin()
-                  ->items({"Basic", "Scientific"})
+                  ->items({"Basic", "Scientific", "Graphing"})
                   ->markup(false)
                   ->currentItem(m_mode)
                   ->onChanged([this](SP<CComboboxElement>, size_t mode) { setMode(sc<eMode>(mode)); })
@@ -200,14 +211,20 @@ std::vector<std::vector<SKey>> CCalculator::basicKeys() {
 
 std::vector<std::vector<SKey>> CCalculator::scientificKeys() {
     return {
-        {key("sin", "sin("), key("cos", "cos("), key("tan", "tan("), key("π", "π")},  {key("sin⁻¹", "asin("), key("cos⁻¹", "acos("), key("tan⁻¹", "atan("), key("e", "e")},
-        {key("ln", "ln("), key("log", "log10("), key("eˣ", "e^"), key("10ˣ", "10^")}, {key("x²", "²"), key("xʸ", "^"), key("√", "√("), key("x⁻¹", "⁻¹")},
-        {key("n!", "!"), key("|x|", "abs("), key("%", "%"), key("mod", " mod ")},
+        {key("sin", "sin("), key("cos", "cos("), key("tan", "tan("), key("π", "π")},
+        {key("sin⁻¹", "asin("), key("cos⁻¹", "acos("), key("tan⁻¹", "atan("), key("e", "e")},
+        {key("ln", "ln("), key("log", "log10("), key("eˣ", "e^"), key("10ˣ", "10^")},
+        {key("x²", "²"), key("xʸ", "^"), key("√", "√("), key("x⁻¹", "⁻¹")},
+        {key("n!", "!"), key("|x|", "abs("), key("%", "%"), swappedKey()},
     };
 }
 
 SKey CCalculator::key(std::string&& label, std::string&& text) {
     return {.label = std::move(label), .onPress = [this, text = std::move(text)] { m_display->insert(text); }};
+}
+
+SKey CCalculator::swappedKey() {
+    return m_mode == MODE_GRAPHING ? key("x", "x") : key("mod", " mod ");
 }
 
 bool CCalculator::onKey(const Input::SKeyboardKeyEvent& event) {
@@ -247,14 +264,22 @@ void CCalculator::setMode(eMode mode) {
     relayout();
     m_window->setSize(preferredSize());
 
+    // it's back to where it starts, every time
+    if (mode == MODE_GRAPHING)
+        m_graph->resetView();
+
+    // a graph or a result, for the mode
+    updatePreview();
+
     // the mode was clicked
     m_display->focus();
 }
 
 void CCalculator::updateMode() {
-    const bool SCIENTIFIC = m_mode == MODE_SCIENTIFIC;
+    const bool SCIENTIFIC = m_mode != MODE_BASIC;
 
     m_scientificKeypad->element()->setVisible(SCIENTIFIC);
+    m_scientificKeypad->setKey(SWAPPED_ROW, SWAPPED_COLUMN, swappedKey());
     m_angleUnits->element()->setVisible(SCIENTIFIC);
 }
 
@@ -276,16 +301,18 @@ void CCalculator::relayout() {
 
     m_column->rebuild()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {LAYOUT.columnWidth, 1.0}})->commence();
 
-    // it can't be shown without the room for it, and shouldn't look like it is
-    const bool ROOM = LAYOUT.panel != PANEL_NONE;
+    const bool GRAPHING = m_mode == MODE_GRAPHING;
+
+    // it can't be shown without the room for it, and shouldn't look like it is. The graph takes its place
+    const bool ROOM = LAYOUT.panel != PANEL_NONE && !GRAPHING;
     m_historyToggle->rebuild()->enabled(ROOM)->accent(ROOM && m_historyShown)->commence();
 
-    const auto PLACE  = m_historyShown ? LAYOUT.panel : PANEL_NONE;
-    const auto PANEL  = m_historyPanel->element();
+    const auto PLACE  = GRAPHING || m_historyShown ? LAYOUT.panel : PANEL_NONE;
+    const auto PANEL  = GRAPHING ? m_graph->element() : m_historyPanel->element();
     const auto BESIDE = PLACE == PANEL_BESIDE;
 
-    m_panelAbove->removeChild(PANEL);
-    m_panelBeside->removeChild(PANEL);
+    m_panelAbove->clearChildren();
+    m_panelBeside->clearChildren();
 
     if (PLACE == PANEL_ABOVE)
         m_panelAbove->addChild(PANEL);
@@ -310,7 +337,13 @@ void CCalculator::toggleHistory() {
 }
 
 Vector2D CCalculator::preferredSize() const {
-    return m_mode == MODE_SCIENTIFIC ? SCIENTIFIC_SIZE : BASIC_SIZE;
+    switch (m_mode) {
+        case MODE_BASIC: return BASIC_SIZE;
+        case MODE_SCIENTIFIC: return SCIENTIFIC_SIZE;
+        case MODE_GRAPHING: return GRAPHING_SIZE;
+    }
+
+    return BASIC_SIZE;
 }
 
 void CCalculator::setAngleUnit(eAngleUnit unit) {
@@ -323,6 +356,11 @@ void CCalculator::setAngleUnit(eAngleUnit unit) {
 }
 
 void CCalculator::updatePreview() {
+    if (m_mode == MODE_GRAPHING) {
+        replot();
+        return;
+    }
+
     const auto EXPRESSION = m_display->expression();
     const auto RESULT     = m_evaluator.evaluate(EXPRESSION);
 
@@ -339,6 +377,10 @@ void CCalculator::calculate() {
     // = was clicked
     m_display->focus();
 
+    // it's drawn as it's typed, there's nothing to it
+    if (m_mode == MODE_GRAPHING)
+        return;
+
     const auto RESULT = m_evaluator.evaluate(m_display->expression());
 
     if (!RESULT) {
@@ -351,4 +393,25 @@ void CCalculator::calculate() {
 
     // to go on from
     m_display->setExpression(*RESULT);
+}
+
+void CCalculator::replot() {
+    const auto EXPRESSION = m_display->expression();
+    const auto RANGE      = m_graph->viewport().xRange();
+    auto       samples    = m_evaluator.sample(EXPRESSION, RANGE.x, RANGE.y, GRAPH_SAMPLES);
+
+    if (!samples) {
+        m_graph->plot({});
+
+        // nothing typed in isn't wrong
+        if (EXPRESSION.empty())
+            m_display->clearResult();
+        else
+            m_display->showError(samples.error());
+
+        return;
+    }
+
+    m_display->clearResult();
+    m_graph->plot(std::move(*samples));
 }
