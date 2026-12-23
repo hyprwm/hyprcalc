@@ -54,7 +54,8 @@ Vector2D CViewport::toGraph(const Vector2D& point) const {
 }
 
 Vector2D CViewport::xRange() const {
-    return {toGraph({0, 0}).x, toGraph(m_size).x};
+    // even before there's a size
+    return {m_center.x - (m_span / 2), m_center.x + (m_span / 2)};
 }
 
 Vector2D CViewport::yRange() const {

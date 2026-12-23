@@ -26,6 +26,10 @@ TEST(Viewport, showsTheSameAcrossAtAnySize) {
     }
 }
 
+TEST(Viewport, knowsWhatsAcrossBeforeTheSize) {
+    expectNear(CViewport{}.xRange(), {-10, 10});
+}
+
 TEST(Viewport, yGoesUp) {
     const auto VIEWPORT = viewport({400, 300});
 
